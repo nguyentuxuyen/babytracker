@@ -2,7 +2,8 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { localeTag } from '../i18n';
 import { Card, Typography, Box, Grid, Slider } from '@mui/material';
-import { ACTIVITY_COLORS } from '../components/common/activityDisplay';
+import { ACTIVITY_COLORS, drinkColorOf } from '../components/common/activityDisplay';
+import { drinkKindOf } from '../utils/drinks';
 import { ChartIcon as ShowChartIcon, InfoIcon } from '../components/common/icons';
 import { Activity } from '../types';
 import { firestore } from '../firebase/firestore';
@@ -10,7 +11,7 @@ import { getCurrentUser } from '../firebase/auth';
 import { useBaby } from '../contexts/BabyContext';
 import GrowthChart from '../components/common/GrowthChart';
 import { calculateSleepAnalytics } from '../utils/sleepStats';
-import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Area, AreaChart } from 'recharts';
+import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Area, AreaChart, BarChart, Bar } from 'recharts';
 import PageHeader from '../components/common/PageHeader';
 
 interface FilterType {
@@ -28,6 +29,10 @@ interface ChartData {
     solid: number;    // Add solid count
     feedingAmount: number;
     solidAmount: number; // Add solid amount
+    // Drinks other than milk (ml), kept apart from feedingAmount (milk only).
+    juiceAmount: number;
+    r1Amount: number;
+    otherDrinkAmount: number;
     diaper: number;
     urine: number;
     stool: number;
@@ -36,6 +41,13 @@ interface ChartData {
     height?: number;
     temperature?: number;
 }
+
+// One stacked bar per drink other than milk.
+const DRINK_SERIES = [
+    { kind: 'juice', dataKey: 'juiceAmount' },
+    { kind: 'r1', dataKey: 'r1Amount' },
+    { kind: 'other', dataKey: 'otherDrinkAmount' }
+] as const;
 
 const StatsPage: React.FC = () => {
     const [currentUser, setCurrentUser] = useState<any>(null);
@@ -181,6 +193,14 @@ const StatsPage: React.FC = () => {
                                 acc.feedingAmount += details.amount || 0;
                             }
                             break;
+                        case 'juice': {
+                            const ml = Number(details?.amount) || 0;
+                            const kind = drinkKindOf(details);
+                            if (kind === 'r1') acc.r1Amount += ml;
+                            else if (kind === 'other') acc.otherDrinkAmount += ml;
+                            else acc.juiceAmount += ml;
+                            break;
+                        }
                         case 'diaper':
                         case 'diaperChange':
                             acc.diaper += 1;
@@ -208,6 +228,9 @@ const StatsPage: React.FC = () => {
                     solid: 0,
                     feedingAmount: 0,
                     solidAmount: 0,
+                    juiceAmount: 0,
+                    r1Amount: 0,
+                    otherDrinkAmount: 0,
                     diaper: 0,
                     urine: 0,
                     stool: 0,
@@ -264,6 +287,14 @@ const StatsPage: React.FC = () => {
                                 acc.feedingAmount += details.amount || 0;
                             }
                             break;
+                        case 'juice': {
+                            const ml = Number(details?.amount) || 0;
+                            const kind = drinkKindOf(details);
+                            if (kind === 'r1') acc.r1Amount += ml;
+                            else if (kind === 'other') acc.otherDrinkAmount += ml;
+                            else acc.juiceAmount += ml;
+                            break;
+                        }
                         case 'diaper':
                         case 'diaperChange':
                             acc.diaper += 1;
@@ -291,6 +322,9 @@ const StatsPage: React.FC = () => {
                     solid: 0,
                     feedingAmount: 0,
                     solidAmount: 0,
+                    juiceAmount: 0,
+                    r1Amount: 0,
+                    otherDrinkAmount: 0,
                     diaper: 0,
                     urine: 0,
                     stool: 0,
@@ -361,6 +395,14 @@ const StatsPage: React.FC = () => {
                                 acc.feedingAmount += details.amount || 0;
                             }
                             break;
+                        case 'juice': {
+                            const ml = Number(details?.amount) || 0;
+                            const kind = drinkKindOf(details);
+                            if (kind === 'r1') acc.r1Amount += ml;
+                            else if (kind === 'other') acc.otherDrinkAmount += ml;
+                            else acc.juiceAmount += ml;
+                            break;
+                        }
                         case 'diaper':
                         case 'diaperChange':
                             acc.diaper += 1;
@@ -388,6 +430,9 @@ const StatsPage: React.FC = () => {
                     solid: 0,
                     feedingAmount: 0,
                     solidAmount: 0,
+                    juiceAmount: 0,
+                    r1Amount: 0,
+                    otherDrinkAmount: 0,
                     diaper: 0,
                     urine: 0,
                     stool: 0,
@@ -441,6 +486,14 @@ const StatsPage: React.FC = () => {
                                 acc.feedingAmount += details.amount || 0;
                             }
                             break;
+                        case 'juice': {
+                            const ml = Number(details?.amount) || 0;
+                            const kind = drinkKindOf(details);
+                            if (kind === 'r1') acc.r1Amount += ml;
+                            else if (kind === 'other') acc.otherDrinkAmount += ml;
+                            else acc.juiceAmount += ml;
+                            break;
+                        }
                         case 'diaper':
                         case 'diaperChange':
                             acc.diaper += 1;
@@ -468,6 +521,9 @@ const StatsPage: React.FC = () => {
                     solid: 0,
                     feedingAmount: 0,
                     solidAmount: 0,
+                    juiceAmount: 0,
+                    r1Amount: 0,
+                    otherDrinkAmount: 0,
                     diaper: 0,
                     urine: 0,
                     stool: 0,
@@ -492,6 +548,13 @@ const StatsPage: React.FC = () => {
     const totalSolid = useMemo(() => {
         return chartData.reduce((sum, day) => sum + day.solidAmount, 0);
     }, [chartData]);
+
+    // Juice, R1 and other drinks over the period; never added to the milk total.
+    const drinkTotals = useMemo(() => chartData.reduce((sum, day) => ({
+        juice: sum.juice + day.juiceAmount,
+        r1: sum.r1 + day.r1Amount,
+        other: sum.other + day.otherDrinkAmount
+    }), { juice: 0, r1: 0, other: 0 }), [chartData]);
 
     const totalSleep = useMemo(() => {
         return chartData.reduce((sum, day) => sum + day.sleep, 0);
@@ -961,6 +1024,55 @@ const StatsPage: React.FC = () => {
                             </Box>
                         </Card>
                     </Grid>
+
+                    {/* Drinks other than milk (juice, R1, others), apart from the milk chart above. */}
+                    {drinkTotals.juice + drinkTotals.r1 + drinkTotals.other > 0 && (
+                    <Grid item xs={12} sm={6} lg={4}>
+                        <Card sx={{
+                            bgcolor: '#ffffff',
+                            borderRadius: '20px',
+                            border: '1px solid #e5e7eb',
+                            boxShadow: 'none',
+                            p: 2
+                        }}>
+                            <Typography sx={{ fontSize: '16px', fontWeight: 600, color: '#101c22', mb: 0.5 }}>
+                                {t('stats.otherDrinks')}
+                            </Typography>
+                            <Box sx={{ display: 'flex', flexWrap: 'wrap', columnGap: 3, rowGap: 1, mb: 0.5 }}>
+                                {DRINK_SERIES.filter(({ kind }) => drinkTotals[kind] > 0).map(({ kind }) => (
+                                    <Box key={kind}>
+                                        <Typography sx={{ fontSize: '24px', fontWeight: 700, color: drinkColorOf({ drink: kind }) }}>
+                                            {drinkTotals[kind]} ml
+                                        </Typography>
+                                        <Typography sx={{ fontSize: '12px', color: '#5b6b75' }}>{t(`drinks.label.${kind}`)}</Typography>
+                                    </Box>
+                                ))}
+                            </Box>
+                            <Typography sx={{ fontSize: '14px', color: '#5b6b75', mb: 3 }}>
+                                {getPeriodLabel()} · {t('stats.notMilk')}
+                            </Typography>
+                            <Box sx={{ minHeight: '220px' }}>
+                                <ResponsiveContainer width="100%" height={220}>
+                                    <BarChart data={chartData} margin={{ top: 10, right: 20, left: 0, bottom: 5 }}>
+                                        <XAxis dataKey="label" tick={{ fontSize: 12, fontWeight: 700, fill: '#5b6b75' }} axisLine={false} tickLine={false} />
+                                        <YAxis tick={{ fontSize: 12, fill: '#5b6b75' }} axisLine={false} tickLine={false} width={35} />
+                                        <Tooltip contentStyle={{ backgroundColor: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '8px', fontSize: '12px' }} />
+                                        {DRINK_SERIES.filter(({ kind }) => drinkTotals[kind] > 0).map(({ kind, dataKey }) => (
+                                            <Bar
+                                                key={kind}
+                                                dataKey={dataKey}
+                                                stackId="drinks"
+                                                fill={drinkColorOf({ drink: kind })}
+                                                name={`${t(`drinks.label.${kind}`)} (ml)`}
+                                                maxBarSize={28}
+                                            />
+                                        ))}
+                                    </BarChart>
+                                </ResponsiveContainer>
+                            </Box>
+                        </Card>
+                    </Grid>
+                    )}
 
                     {/* Sleep Analytics Card */}
                     <Grid item xs={12} sm={6} lg={4}>

@@ -2,6 +2,7 @@ import React from 'react';
 import i18n from '../../i18n';
 import { formatHoursMinutes } from '../../i18n/format';
 import { BabyIcon, BathIcon, FoodIcon, JuiceIcon, MeasurementIcon, MemoIcon, MilkIcon, SleepIcon } from './icons';
+import { drinkKindOf } from '../../utils/drinks';
 
 type DisplayActivity = {
     type: string;
@@ -13,6 +14,9 @@ export const ACTIVITY_COLORS: Record<string, string> = {
     feeding: '#13a4ec',
     solid: '#ec4899',
     juice: '#f97316',
+    // Drinks stored as `juice` records with details.drink.
+    r1: '#e11d48',
+    otherDrink: '#65a30d',
     sleep: '#8b5cf6',
     diaper: '#f59e0b',
     measurement: '#10b981',
@@ -27,9 +31,17 @@ export const isSolidFeeding = (activity: DisplayActivity) => (
     activity.type === 'feeding' && detailsOf(activity).foodType === 'solid'
 );
 
-export const getActivityColor = (activity: DisplayActivity) => (
-    isSolidFeeding(activity) ? ACTIVITY_COLORS.solid : ACTIVITY_COLORS[activity.type] || ACTIVITY_COLORS.feeding
-);
+/** Colour of a drink that is not milk: juice orange, R1 red, others green. */
+export const drinkColorOf = (details: unknown) => {
+    const kind = drinkKindOf(details);
+    return kind === 'r1' ? ACTIVITY_COLORS.r1 : kind === 'other' ? ACTIVITY_COLORS.otherDrink : ACTIVITY_COLORS.juice;
+};
+
+export const getActivityColor = (activity: DisplayActivity) => {
+    if (isSolidFeeding(activity)) return ACTIVITY_COLORS.solid;
+    if (activity.type === 'juice') return drinkColorOf(activity.details);
+    return ACTIVITY_COLORS[activity.type] || ACTIVITY_COLORS.feeding;
+};
 
 export const getActivityIcon = (activity: DisplayActivity, props: { fontSize?: 'small' | 'medium' | 'inherit' } = {}) => {
     if (activity.type === 'feeding') return isSolidFeeding(activity) ? <FoodIcon {...props} /> : <MilkIcon {...props} />;
@@ -41,9 +53,10 @@ export const getActivityIcon = (activity: DisplayActivity, props: { fontSize?: '
     return <MemoIcon {...props} />;
 };
 
-// "Sữa" / "Ăn dặm" for feedings, the activity type name for everything else.
+// "Sữa" / "Ăn dặm" for feedings, "Nước ép" / "R1" / "Đồ uống khác" for other drinks, the activity type name for everything else.
 export const getActivityLabel = (activity: DisplayActivity) => {
     if (activity.type === 'feeding') return i18n.t(isSolidFeeding(activity) ? 'feeding.solid' : 'feeding.milk');
+    if (activity.type === 'juice') return i18n.t(`drinks.label.${drinkKindOf(activity.details)}`);
     return i18n.t(`activityTypes.${activity.type}`, { defaultValue: activity.type });
 };
 

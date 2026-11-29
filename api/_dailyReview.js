@@ -105,6 +105,7 @@ function buildReviewFacts({ targetsModule, activities, baby, settings, milkProdu
     milkProduct: milkProduct || null,
     solidFoods: solidFoods(yesterdayActivities, earlierActivities),
     juice: juiceOf(yesterdayActivities),
+    otherDrinks: otherDrinksOf(yesterdayActivities),
     weekFoods: weekFoods(activities.filter((a) => dayOf(a.timestamp) <= yesterdayIndex), dayOf),
     previousDays
   };
@@ -147,9 +148,12 @@ function milkByType(dayActivities) {
   return result;
 }
 
+// Drinks other than milk are `juice` records; details.drink says which (old ones are fruit juice).
+const drinkKind = (activity) => (activity.details.drink === 'r1' || activity.details.drink === 'other' ? activity.details.drink : 'juice');
+
 /** Fruit juice drunk that day (kept apart from milk), or null when there was none. */
 function juiceOf(dayActivities) {
-  const drinks = dayActivities.filter((a) => a.type === 'juice');
+  const drinks = dayActivities.filter((a) => a.type === 'juice' && drinkKind(a) === 'juice');
   if (drinks.length === 0) return null;
   const fruits = [];
   for (const activity of drinks) {
@@ -161,6 +165,27 @@ function juiceOf(dayActivities) {
     ml: Math.round(drinks.reduce((sum, a) => sum + (Number(a.details.amount) || 0), 0)),
     fruits: fruits.slice(0, MAX_FOODS)
   };
+}
+
+/** R1 yogurt drink and any other drink (not milk, not juice) that day, or null when there was none. */
+function otherDrinksOf(dayActivities) {
+  const sum = (kind) => {
+    const drinks = dayActivities.filter((a) => a.type === 'juice' && drinkKind(a) === kind);
+    if (drinks.length === 0) return null;
+    const names = [];
+    for (const activity of drinks) {
+      const name = cleanFoodName(activity.details.fruit);
+      if (name && !names.some((other) => other.toLocaleLowerCase() === name.toLocaleLowerCase())) names.push(name);
+    }
+    return {
+      drinks: drinks.length,
+      ml: Math.round(drinks.reduce((total, a) => total + (Number(a.details.amount) || 0), 0)),
+      ...(kind === 'other' ? { names: names.slice(0, MAX_FOODS) } : {})
+    };
+  };
+  const r1 = sum('r1');
+  const other = sum('other');
+  return r1 || other ? { r1, other } : null;
 }
 
 /** Each food eaten that day with meals, grams and the baby's reaction; plus whether it is new this week. */

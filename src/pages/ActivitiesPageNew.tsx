@@ -14,7 +14,7 @@ import { MOMENT_ACCENT } from '../components/common/MomentCard';
 import { formatMomentDate } from '../components/common/MomentViewer';
 import { AssistantComposer } from '../components/common/AssistantComposer';
 import RecentDaysStrip from '../components/common/RecentDaysStrip';
-import { BabyIcon, BathIcon, CloseIcon, FoodIcon, JuiceIcon, MeasurementIcon, MemoIcon, MilkIcon, PhotoCameraIcon, SleepIcon, TimerIcon } from '../components/common/icons';
+import { BabyIcon, BathIcon, CloseIcon, FoodIcon, MeasurementIcon, MemoIcon, MilkIcon, PhotoCameraIcon, SleepIcon, TimerIcon } from '../components/common/icons';
 import { useSleepTimer } from '../hooks/useSleepTimer';
 import { filterFoodItems } from '../utils/foodSearch';
 import i18n from '../i18n';
@@ -26,9 +26,9 @@ import SpecialDayCelebration from '../components/common/SpecialDayCelebration';
 import InstallAppCard from '../components/common/InstallAppCard';
 import NotificationCenter, { useNotificationEntry } from '../components/common/NotificationCenter';
 import { suggestMilkAmounts } from '../utils/milkPresets';
-import { JUICE_AMOUNTS, suggestJuiceFruits } from '../utils/juicePresets';
+import { DRINK_AMOUNTS, DRINK_CHOICES, lastDrinkOf, suggestDrinkNames, type DrinkChoice, type DrinkKind } from '../utils/drinks';
 import RecentActivityList from '../components/common/RecentActivityList';
-import { ACTIVITY_COLORS, getActivityIcon } from '../components/common/activityDisplay';
+import { drinkColorOf, ACTIVITY_COLORS, getActivityIcon } from '../components/common/activityDisplay';
 import { ChoiceChips, SectionLabel, SegmentedControl, fieldSx, nativeTimeInputStyle } from '../components/common/FormControls';
 import { calculateStatsForDate } from '../utils/dailyStats';
 import { getWakeWindowStatus } from '../utils/sleepStats';
@@ -212,10 +212,11 @@ const ActivitiesPage: React.FC = () => {
     }, [normalizedActivities]);
 
     const milkAmountSuggestions = useMemo(() => suggestMilkAmounts(activities || []), [activities]);
-    const juiceFruitSuggestions = useMemo(
-        () => suggestJuiceFruits(activities || [], t('juice.defaultFruits').split(',')),
-        [activities, t]
-    );
+    // Chips for the drink form: fruits for juice, names for other drinks (R1 needs none).
+    const drinkNameSuggestions = useMemo(() => ({
+        juice: suggestDrinkNames(activities || [], t('juice.defaultFruits').split(','), 'juice'),
+        other: suggestDrinkNames(activities || [], t('drinks.defaultOthers').split(','), 'other')
+    }), [activities, t]);
 
     useEffect(() => {
         if (!hasLoadedInitialDate.current) {
@@ -284,7 +285,9 @@ const ActivitiesPage: React.FC = () => {
         foodPreference?: 'enthusiastic' | 'normal' | 'dislike' | 'allergic';
         /** Bath form: also log a diaper change at the same time (kind from isUrine/isStool). */
         withDiaper?: boolean;
-        /** Juice form: which fruit. */
+        /** Drink form (type juice): which drink; milk is a feeding instead. */
+        drink?: DrinkKind;
+        /** Drink form: which fruit (juice) or the drink's name (other). */
         fruit?: string;
     }>({
         type: 'feeding',
@@ -650,7 +653,8 @@ const ActivitiesPage: React.FC = () => {
                 }
                 case 'juice':
                     details = {
-                        fruit: formData.fruit || '',
+                        drink: formData.drink || 'juice',
+                        fruit: formData.drink === 'r1' ? '' : formData.fruit || '',
                         amount: formData.amount ? Number(formData.amount) : 0,
                         notes: formData.notes || ''
                     };
@@ -896,7 +900,30 @@ const ActivitiesPage: React.FC = () => {
         }
     };
 
+    // Milk, juice, R1 and other drinks share one form; milk (a feeding) is the default.
+    const isDrinkForm = formData.type === 'juice' || (formData.type === 'feeding' && formData.foodType !== 'solid');
+    const drinkChoice: DrinkChoice = formData.type === 'juice' ? formData.drink || 'juice' : 'milk';
+
+    // Each drink starts from the last time it was drunk, so a repeat is one tap on Save.
+    const drinkFormFor = (choice: DrinkChoice, base: typeof formData): typeof formData => {
+        if (choice === 'milk') {
+            const lastMilk = (activities || [])
+                .filter((item) => item.type === 'feeding' && item.details?.foodType !== 'solid' && Number(item.details?.amount) > 0)
+                .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())[0];
+            return { ...base, type: 'feeding', foodType: 'milk', drink: undefined, fruit: '', amount: lastMilk ? String(lastMilk.details.amount) : '' };
+        }
+        const last = lastDrinkOf((activities || []) as Array<{ type: string; timestamp: Date; details?: { fruit?: unknown; amount?: unknown; drink?: unknown } }>, choice);
+        return {
+            ...base,
+            type: 'juice',
+            drink: choice,
+            fruit: choice === 'r1' ? '' : String(last?.details?.fruit || ''),
+            amount: Number(last?.details?.amount) > 0 ? String(last?.details?.amount) : ''
+        };
+    };
+
     const getActivityTitle = (type: string) => {
+        if (isDrinkForm) return t('activities.addTitle.drinks');
         switch (type) {
             case 'feeding':
             case 'juice':
@@ -915,7 +942,7 @@ const ActivitiesPage: React.FC = () => {
     // Colour of the open sheet: matches the activity (milk blue, solid pink, diaper amber...).
     const formAccent = formData.type === 'feeding' && formData.foodType === 'solid'
         ? ACTIVITY_COLORS.solid
-        : ACTIVITY_COLORS[formData.type] || ACTIVITY_COLORS.feeding;
+        : formData.type === 'juice' ? drinkColorOf({ drink: formData.drink }) : ACTIVITY_COLORS[formData.type] || ACTIVITY_COLORS.feeding;
 
     const wakeWindowWarning = useMemo(() => {
         if (!activities || activities.length === 0 || ongoingSleep) return null;
@@ -1023,9 +1050,10 @@ const ActivitiesPage: React.FC = () => {
                     </Typography>
                     <Grid container spacing={1.5}>
                         {[
-                            { 
-                                label: t('activities.quick.milk'),
-                                type: 'feeding', 
+                            {
+                                // Milk, juice, R1… in one tile; the form opens on milk.
+                                label: t('activities.quick.drinks'),
+                                type: 'feeding',
                                 icon: (
                                     <MilkIcon sx={{ fontSize: 22 }} />
                                 )
@@ -1035,13 +1063,6 @@ const ActivitiesPage: React.FC = () => {
                                 type: 'solid',
                                 icon: (
                                     <FoodIcon sx={{ fontSize: 22 }} />
-                                )
-                            },
-                            {
-                                label: t('activities.quick.juice'),
-                                type: 'juice',
-                                icon: (
-                                    <JuiceIcon sx={{ fontSize: 22 }} />
                                 )
                             },
                             { 
@@ -1080,7 +1101,7 @@ const ActivitiesPage: React.FC = () => {
                                     <MemoIcon sx={{ fontSize: 22 }} />
                                 )
                             },
-                        ].map(action => {
+                        ].map((action, index, all) => {
                             // Calculate time since last activity of this type
                             const getTimeSinceLastActivity = (type: string) => {
                                 const typeActivities = (activities || []).filter(act => {
@@ -1119,10 +1140,13 @@ const ActivitiesPage: React.FC = () => {
                                 return t('relative.justNow');
                             };
 
-                            const timeSince = getTimeSinceLastActivity(action.type);
+                            const lastOfType = getTimeSinceLastActivity(action.type);
+                            // The drinks tile tells when the baby last had milk.
+                            const timeSince = lastOfType && action.type === 'feeding' ? `${t('feeding.milk')} · ${lastOfType}` : lastOfType;
 
                             return (
-                            <Grid item xs={6} key={action.type}>
+                            // An odd last tile spans the row.
+                            <Grid item xs={all.length % 2 === 1 && index === all.length - 1 ? 12 : 6} key={action.type}>
                                 <Box
                                     onClick={() => {
                                         // Special handling for sleep timer
@@ -1151,23 +1175,9 @@ const ActivitiesPage: React.FC = () => {
                                         } as any;
 
                                         if (action.type === 'feeding') {
-                                            // Start from the last bottle so a repeat feed is one tap on Save.
-                                            const lastMilk = (activities || [])
-                                                .filter((item) => item.type === 'feeding' && item.details?.foodType !== 'solid' && Number(item.details?.amount) > 0)
-                                                .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())[0];
-                                            setFormData({ ...baseForm, foodType: 'milk', amount: lastMilk ? String(lastMilk.details.amount) : '' });
+                                            setFormData(drinkFormFor('milk', baseForm));
                                         } else if (action.type === 'solid') {
                                             setFormData({ ...baseForm, type: 'feeding', foodType: 'solid', foodItems: [], foodGrams: {}, isAllergic: false, foodPreference: 'normal' });
-                                        } else if (action.type === 'juice') {
-                                            // Start from the last juice: same fruit and amount are one tap on Save.
-                                            const lastJuice = (activities || [])
-                                                .filter((item) => item.type === 'juice')
-                                                .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())[0];
-                                            setFormData({
-                                                ...baseForm,
-                                                fruit: lastJuice?.details?.fruit || '',
-                                                amount: Number(lastJuice?.details?.amount) > 0 ? String(lastJuice?.details?.amount) : ''
-                                            });
                                         } else if (action.type === 'diaper') {
                                             setFormData({
                                                 ...baseForm,
@@ -1491,7 +1501,7 @@ const ActivitiesPage: React.FC = () => {
                                             }}
                                         >
                                             <MenuItem value="feeding">🍼 {t('activityTypes.feeding')}</MenuItem>
-                                            <MenuItem value="juice">🧃 {t('activityTypes.juice')}</MenuItem>
+                                            <MenuItem value="juice">🧃 {t('drinks.tileTitle')}</MenuItem>
                                             <MenuItem value="sleep">😴 {t('activityTypes.sleep')}</MenuItem>
                                             <MenuItem value="diaper">👶 {t('activities.form.diaperChange')}</MenuItem>
                                             <MenuItem value="bath">🛁 {t('activityTypes.bath')}</MenuItem>
@@ -1499,6 +1509,21 @@ const ActivitiesPage: React.FC = () => {
                                             <MenuItem value="memo">📝 {t('activityTypes.memo')}</MenuItem>
                                         </Select>
                                     </FormControl>
+                                )}
+
+                                {/* Which drink: milk by default, or juice, R1, another drink (never counted as milk). */}
+                                {isDrinkForm && (
+                                    <Box>
+                                        <SectionLabel>{t('drinks.kindLabel')}</SectionLabel>
+                                        <SegmentedControl
+                                            color={drinkChoice === 'milk' ? ACTIVITY_COLORS.feeding : drinkColorOf({ drink: drinkChoice })}
+                                            value={drinkChoice}
+                                            onChange={(choice) => {
+                                                if (choice !== drinkChoice) setFormData(drinkFormFor(choice, formData));
+                                            }}
+                                            options={DRINK_CHOICES.map((choice) => ({ value: choice, label: t(`drinks.kind.${choice}`) }))}
+                                        />
+                                    </Box>
                                 )}
 
                                 {/* Time Input - Single or Multiple */}
@@ -1644,39 +1669,49 @@ const ActivitiesPage: React.FC = () => {
                                     </Box>
                                 )}
 
-                                {/* Fruit juice: which fruit and how much */}
-                                {formData.type === 'juice' && (
+                                {/* Juice, R1 or another drink: which one and how much */}
+                                {formData.type === 'juice' && (() => {
+                                    const kind: DrinkKind = formData.drink || 'juice';
+                                    const color = drinkColorOf({ drink: kind });
+                                    const names = kind === 'other' ? drinkNameSuggestions.other : drinkNameSuggestions.juice;
+                                    return (
                                     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+                                        {kind === 'r1' ? (
+                                            <Typography sx={{ fontSize: 13, color: '#5b6b75' }}>{t('drinks.r1Hint')}</Typography>
+                                        ) : (
+                                            <>
+                                                <Box>
+                                                    <SectionLabel>{kind === 'other' ? t('drinks.name') : t('juice.fruit')}</SectionLabel>
+                                                    <ChoiceChips
+                                                        color={color}
+                                                        selected={formData.fruit ? [formData.fruit] : []}
+                                                        onToggle={(name) => setFormData({ ...formData, fruit: formData.fruit === name ? '' : name })}
+                                                        options={names.map((name) => ({ value: name, label: name }))}
+                                                    />
+                                                </Box>
+                                                <TextField
+                                                    label={kind === 'other' ? t('drinks.name') : t('juice.fruit')}
+                                                    placeholder={kind === 'other' ? t('drinks.namePlaceholder') : t('juice.fruitPlaceholder')}
+                                                    value={formData.fruit || ''}
+                                                    onChange={(e) => setFormData({ ...formData, fruit: e.target.value })}
+                                                    inputProps={{ maxLength: 100 }}
+                                                    fullWidth
+                                                    variant="filled" sx={fieldSx}
+                                                />
+                                            </>
+                                        )}
                                         <Box>
-                                            <SectionLabel>{t('juice.fruit')}</SectionLabel>
+                                            <SectionLabel>{t('drinks.amountMl')}</SectionLabel>
                                             <ChoiceChips
-                                                color={ACTIVITY_COLORS.juice}
-                                                selected={formData.fruit ? [formData.fruit] : []}
-                                                onToggle={(fruit) => setFormData({ ...formData, fruit: formData.fruit === fruit ? '' : fruit })}
-                                                options={juiceFruitSuggestions.map((fruit) => ({ value: fruit, label: fruit }))}
-                                            />
-                                        </Box>
-                                        <TextField
-                                            label={t('juice.fruit')}
-                                            placeholder={t('juice.fruitPlaceholder')}
-                                            value={formData.fruit || ''}
-                                            onChange={(e) => setFormData({ ...formData, fruit: e.target.value })}
-                                            inputProps={{ maxLength: 100 }}
-                                            fullWidth
-                                            variant="filled" sx={fieldSx}
-                                        />
-                                        <Box>
-                                            <SectionLabel>{t('juice.amountMl')}</SectionLabel>
-                                            <ChoiceChips
-                                                color={ACTIVITY_COLORS.juice}
+                                                color={color}
                                                 selected={[Number(formData.amount)]}
                                                 onToggle={(amount) => setFormData({ ...formData, amount: String(amount) })}
-                                                options={JUICE_AMOUNTS.map((amount) => ({ value: amount, label: `${amount}ml` }))}
+                                                options={DRINK_AMOUNTS[kind].map((amount) => ({ value: amount, label: `${amount}ml` }))}
                                             />
                                         </Box>
                                         <TextField
                                             InputProps={{ endAdornment: <InputAdornment position="end">ml</InputAdornment> }}
-                                            label={t('juice.amountMl')}
+                                            label={t('drinks.amountMl')}
                                             type="number"
                                             inputMode="decimal"
                                             inputProps={{ inputMode: 'decimal', pattern: '[0-9]*' }}
@@ -1686,11 +1721,14 @@ const ActivitiesPage: React.FC = () => {
                                             variant="filled" sx={fieldSx}
                                         />
                                     </Box>
-                                )}
+                                    );
+                                })()}
 
                                 {/* Feeding Type Tabs */}
                                 {formData.type === 'feeding' && (
                                     <Box sx={{ width: '100%' }}>
+                                        {/* Milk ↔ solid switch; the drink picker above already covers milk from the drinks tile. */}
+                                        {(formData.foodType === 'solid' || !hideActivityType) && (
                                         <Box sx={{ mb: 2 }}>
                                             <SegmentedControl
                                                 color={formData.foodType === 'solid' ? ACTIVITY_COLORS.solid : ACTIVITY_COLORS.feeding}
@@ -1702,6 +1740,7 @@ const ActivitiesPage: React.FC = () => {
                                                 ]}
                                             />
                                         </Box>
+                                        )}
 
                                         {formData.foodType !== 'solid' ? (
                                             <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>

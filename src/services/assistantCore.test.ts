@@ -115,8 +115,19 @@ describe('parseAssistantCommand', () => {
     expect(parse('sữa 120ml').params.activityType).toBe('feeding');
   });
 
+  it('logs R1 as a drink (not milk), with or without "ml"', () => {
+    const r1 = parse('R1 50ml lúc 10h');
+    expect(r1.params.activityType).toBe('juice');
+    expect(r1.params.details).toMatchObject({ drink: 'r1', amount: 50 });
+    expect(new Date(r1.params.timestamp)).toEqual(new Date(2026, 9, 9, 10, 0));
+    expect(parse('bé uống r-1 112').params.details).toMatchObject({ drink: 'r1', amount: 112 });
+    expect(parse('sữa chua uống 60').params.details).toMatchObject({ drink: 'r1', amount: 60 });
+    expect(parse('nước cam 50ml').params.details).toMatchObject({ drink: 'juice' });
+    expect(parse('sữa 120ml').params.activityType).toBe('feeding');
+  });
+
   it('produces params that pass the activity schema without undefined values', () => {
-    ['bé ngủ', 'cho bú', 'đổi tã', 'bú 100ml lúc 9h', 'nước cam 50ml'].forEach((text) => {
+    ['bé ngủ', 'cho bú', 'đổi tã', 'bú 100ml lúc 9h', 'nước cam 50ml', 'R1 50ml'].forEach((text) => {
       const { params } = parse(text);
       const built = buildActivityDoc({
         babyId: params.babyId,

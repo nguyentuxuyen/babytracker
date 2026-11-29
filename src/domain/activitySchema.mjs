@@ -15,7 +15,8 @@
 
 const SCHEMA_VERSION = 1;
 
-// `juice` is fruit juice (ml), kept apart from feeding so it never counts as milk.
+// `juice` holds every drink that is not milk (fruit juice, R1 yogurt drink, others), in ml,
+// kept apart from feeding so it never counts as milk. `details.drink` says which drink.
 const ACTIVITY_TYPES = ['feeding', 'juice', 'sleep', 'diaper', 'bath', 'measurement', 'memo', 'dailyRating'];
 
 // Legacy type names written by older versions of the app.
@@ -44,6 +45,11 @@ const TYPE_ALIASES = {
     'ghi chú': 'memo',
     dailyrating: 'dailyRating'
 };
+
+// Drinks stored as `juice` records. Older records have no `drink` and are fruit juice.
+const DRINK_KINDS = ['juice', 'r1', 'other'];
+const DRINK_ALIASES = { juice: 'juice', r1: 'r1', 'r-1': 'r1', other: 'other' };
+const toDrinkKind = (value) => (typeof value === 'string' && DRINK_ALIASES[value.trim().toLowerCase()]) || 'juice';
 
 const FOOD_PREFERENCES = ['enthusiastic', 'normal', 'dislike', 'allergic'];
 // Milk feeds may say which milk; older records and Siri logs have none.
@@ -242,6 +248,8 @@ const normalizeDetails = (type, rawDetails) => {
         case 'juice': {
             const amount = toNumber(details.amount);
             return {
+                drink: toDrinkKind(details.drink),
+                // Fruit for juice, the drink's name for `other`, usually empty for R1.
                 fruit: toText(details.fruit, MAX_FOOD_NAME_LENGTH).replace(/\s+/g, ' '),
                 amount: amount !== undefined && amount > 0 ? round1(amount) : 0,
                 notes
@@ -344,6 +352,7 @@ export {
     SCHEMA_VERSION,
     ACTIVITY_TYPES,
     MILK_TYPES,
+    DRINK_KINDS,
     LIMITS,
     MAX_FOODS_PER_MEAL,
     foodNamesOf,

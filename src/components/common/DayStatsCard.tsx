@@ -1,6 +1,7 @@
 import React from 'react';
 import { Box, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
+import i18n from '../../i18n';
 import { calculateStatsForDate } from '../../utils/dailyStats';
 import { ACTIVITY_COLORS, formatDuration } from './activityDisplay';
 import { BabyIcon, FoodIcon, JuiceIcon, MilkIcon, SleepIcon } from './icons';
@@ -13,6 +14,20 @@ type DayStatsCardProps = {
     // When given, each tile also shows the previous day's value for comparison.
     previous?: DayStats;
     action?: React.ReactNode;
+};
+
+// "Nước ép (Cam) 50ml · R1 60ml · Trà lúa mạch 40ml": each drink that day with its ml.
+const drinkParts = (stats: DayStats): string[] => {
+    const parts: string[] = [];
+    if (stats.juice.count > 0) {
+        const name = stats.juice.fruits.length ? `${i18n.t('drinks.label.juice')} (${stats.juice.fruits.join(', ')})` : i18n.t('drinks.label.juice');
+        parts.push(i18n.t('drinks.part', { name, ml: stats.juice.totalAmount }));
+    }
+    if (stats.r1.count > 0) parts.push(i18n.t('drinks.part', { name: i18n.t('drinks.label.r1'), ml: stats.r1.totalAmount }));
+    if (stats.otherDrinks.count > 0) {
+        parts.push(i18n.t('drinks.part', { name: stats.otherDrinks.names.join(', ') || i18n.t('drinks.label.other'), ml: stats.otherDrinks.totalAmount }));
+    }
+    return parts;
 };
 
 // Signed difference against the previous day, e.g. "+60ml" or "−1h20".
@@ -108,19 +123,18 @@ const DayStatsCard: React.FC<DayStatsCardProps> = ({ title, stats, previous, act
                     previous={previous && `${previous.solid.totalAmount}g`}
                     change={previous && formatChange(stats.solid.totalAmount - previous.solid.totalAmount, (v) => `${v}g`)}
                 />
-                {/* Fruit juice only shows on days with juice (or juice the day before), across both columns. */}
-                {(stats.juice.count > 0 || (previous && previous.juice.count > 0)) && (
+                {/* Drinks other than milk (juice, R1, others) only show on days with one (or one the day
+                    before), across both columns. They are never part of the milk total above. */}
+                {(stats.drinks.count > 0 || (previous && previous.drinks.count > 0)) && (
                     <Box sx={{ gridColumn: '1 / -1', minWidth: 0 }}>
                         <Tile
                             color={ACTIVITY_COLORS.juice}
                             icon={<JuiceIcon />}
-                            label={t('activityTypes.juice')}
-                            value={`${stats.juice.totalAmount}ml`}
-                            sub={stats.juice.count > 0
-                                ? t('juice.summary', { count: stats.juice.count, fruits: stats.juice.fruits.join(', ') || '—' })
-                                : undefined}
-                            previous={previous && `${previous.juice.totalAmount}ml`}
-                            change={previous && formatChange(stats.juice.totalAmount - previous.juice.totalAmount, (v) => `${v}ml`)}
+                            label={t('drinks.tileTitle')}
+                            value={`${stats.drinks.totalAmount}ml`}
+                            sub={stats.drinks.count > 0 ? drinkParts(stats).join(' · ') : undefined}
+                            previous={previous && `${previous.drinks.totalAmount}ml`}
+                            change={previous && formatChange(stats.drinks.totalAmount - previous.drinks.totalAmount, (v) => `${v}ml`)}
                         />
                     </Box>
                 )}
