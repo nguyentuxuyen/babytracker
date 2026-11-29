@@ -69,9 +69,17 @@ describe('buildActivityDoc', () => {
   it('stores fruit juice as its own type with fruit and ml', () => {
     const built = buildActivityDoc({ babyId: 'u1', type: 'nước ép', timestamp: at, details: { fruit: '  Cam  tươi ', amount: '60', foodType: 'milk' } });
     expect(built.type).toBe('juice');
-    expect(built.details).toEqual({ fruit: 'Cam tươi', amount: 60, notes: '' });
-    expect(buildActivityDoc({ babyId: 'u1', type: 'juice', timestamp: at }).details).toEqual({ fruit: '', amount: 0, notes: '' });
+    expect(built.details).toEqual({ drink: 'juice', fruit: 'Cam tươi', amount: 60, notes: '' });
+    expect(buildActivityDoc({ babyId: 'u1', type: 'juice', timestamp: at }).details).toEqual({ drink: 'juice', fruit: '', amount: 0, notes: '' });
     expect(() => buildActivityDoc({ babyId: 'u1', type: 'juice', timestamp: at, details: { amount: 99999 } })).toThrow(/amount/);
+  });
+
+  it('keeps which drink a juice record is (R1, other), old records being fruit juice', () => {
+    expect(buildActivityDoc({ babyId: 'u1', type: 'juice', timestamp: at, details: { drink: 'R-1', amount: 50 } }).details)
+      .toEqual({ drink: 'r1', fruit: '', amount: 50, notes: '' });
+    expect(buildActivityDoc({ babyId: 'u1', type: 'juice', timestamp: at, details: { drink: 'other', fruit: 'Trà lúa mạch', amount: 40 } }).details.drink).toBe('other');
+    expect(buildActivityDoc({ babyId: 'u1', type: 'juice', timestamp: at, details: { drink: 'beer', amount: 40 } }).details.drink).toBe('juice');
+    expect(normalizeActivityRecord('a1', { type: 'juice', timestamp: at, details: { fruit: 'Cam', amount: 30 } }, 'u1')?.details.drink).toBe('juice');
   });
 
   it('never stores undefined', () => {

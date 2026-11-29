@@ -26,8 +26,11 @@ Markdownのコードブロック（\`\`\`json）や余分なテキストは一�
      details (activityTypeに応じて):
        feeding  → { amount: number (ml), foodType: "milk"|"solid", milkType?: "breast"|"formula", foodItem?: string, notes?: string }
          milkType は母乳 (sữa mẹ) なら "breast"、粉ミルク・ミルク (sữa công thức) なら "formula"、言及がなければ省略。
-       juice    → { fruit: string (果物の名前、ユーザーの言葉のまま。例: "Cam", "Táo"), amount: number (ml), notes?: string }
-         果汁・ジュース (nước ép, nước trái cây, nước cam など) は feeding ではなく juice。ミルクに数えない。
+       juice    → { drink: "juice"|"r1"|"other", fruit: string, amount: number (ml), notes?: string }
+         ミルク以外の飲み物はすべて juice。feeding ではなく、ミルクに数えない。
+         drink: 果汁・ジュース (nước ép, nước trái cây, nước cam など) は "juice"、fruit は果物の名前 (ユーザーの言葉のまま。例: "Cam", "Táo")。
+                R1・R-1・明治R-1・飲むヨーグルト (sữa chua uống) は "r1"、fruit は ""。
+                それ以外 (水 nước lọc、麦茶 trà lúa mạch など) は "other"、fruit に飲み物の名前。
        sleep    → { duration: number (分), notes?: string }
        diaper   → { isUrine: boolean, isStool: boolean, notes?: string }
        bath     → { notes?: string }
@@ -279,6 +282,10 @@ A meal can hold several dishes; each has its own grams when the parents weighed 
 in the milk total. Paediatric advice is no juice before 12 months and at most about 120 ml a day
 from 1 to 3 years, better as whole fruit; mention it in "solids" only when there was juice, and
 gently say so when it is above that for the baby's age.
+"otherDrinks" is null or {r1, other}: "r1" is the Meiji R-1 probiotic yogurt drink ({drinks, ml}),
+given as a supplement; "other" is any other drink such as water or barley tea ({drinks, ml, names}).
+Neither is milk nor in the milk total. Mention them briefly in "solids" only when present
+(R-1 is a dairy product with sugar, so a small daily bottle is fine from about 1 year).
 
 Answer in ${languageName} with JSON only:
 {"headline": "...", "milk": "...", "solids": "...", "sleep": "...", "tips": ["...", "..."]}

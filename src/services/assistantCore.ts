@@ -146,6 +146,10 @@ const parseJuiceFruit = (text: string): string => {
     return fruit ? fruit.charAt(0).toLocaleUpperCase() + fruit.slice(1) : '';
 };
 
+// R1 yogurt drink (Meiji R-1): "R1 50ml", "uống r-1 lúc 10h", "sữa chua uống 60". Stored as a
+// drink (type juice, drink r1), never as milk, so it is checked before the milk keywords.
+const R1_PATTERN = /(^|[^a-z0-9à-ỹ])r\s?-?\s?1(?![0-9])|sữa\s+chua\s+uống|ヨーグルトドリンク|飲むヨーグルト/;
+
 const STOOL_PATTERN = /(^|[\s,.])(ị|đi ị|phân|poop|stool)($|[\s,.])|うんち|うんこ|便/;
 const URINE_PATTERN = /(^|[\s,.])(tè|đi tè|tiểu|pee|urine)($|[\s,.])|おしっこ|尿/;
 
@@ -187,6 +191,31 @@ export const parseAssistantCommand = (
         };
     }
 
+    if (R1_PATTERN.test(normalized)) {
+        const r1Text = rawText.replace(/(^|[^a-z0-9à-ỹ])r\s?-?\s?1(?![0-9])/gi, '$1 ');
+        const r1Amount = amountMatch ? amount : parseBareMilkAmount(r1Text);
+        const timeLabel = parsedTime ? formatClockTime(parsedTime.hours, parsedTime.minutes) : '';
+        return {
+            rawText,
+            tool: 'create_activity',
+            confidence: r1Amount ? 0.86 : 0.6,
+            needsConfirmation: false,
+            missingFields: r1Amount ? [] : ['amount'],
+            params: {
+                activityType: 'juice',
+                babyId: options?.babyId,
+                timestamp: buildTimestamp(selectedDate, parsedTime, now).toISOString(),
+                details: {
+                    drink: 'r1',
+                    fruit: '',
+                    amount: r1Amount || 0,
+                    notes: rawText
+                }
+            },
+            preview: `Ghi R1${r1Amount ? ` ${r1Amount}ml` : ''}${timeLabel ? ` lúc ${timeLabel}` : ''}`
+        };
+    }
+
     if (JUICE_PATTERN.test(normalized)) {
         const juiceAmount = amountMatch ? amount : parseBareMilkAmount(rawText);
         const fruit = parseJuiceFruit(rawText);
@@ -202,6 +231,7 @@ export const parseAssistantCommand = (
                 babyId: options?.babyId,
                 timestamp: buildTimestamp(selectedDate, parsedTime, now).toISOString(),
                 details: {
+                    drink: 'juice',
                     fruit,
                     amount: juiceAmount || 0,
                     notes: rawText

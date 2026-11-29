@@ -113,7 +113,8 @@
       "measurement": "計測を追加",
       "bath": "お風呂を追加",
       "memo": "メモを追加",
-      "default": "アクティビティを追加"
+      "default": "アクティビティを追加",
+      "drinks": "飲み物を追加"
     },
     "quick": {
       "milk": "ミルク",
@@ -124,7 +125,8 @@
       "bath": "お風呂",
       "measurement": "計測",
       "memo": "メモ",
-      "wakeUp": "起床"
+      "wakeUp": "起床",
+      "drinks": "飲み物"
     },
     "wakeWindow": {
       "label": "覚醒時間アラート:",
@@ -255,7 +257,7 @@
       "all": "すべて",
       "milk": "ミルク",
       "solid": "離乳食",
-      "juice": "ジュース",
+      "juice": "飲み物",
       "sleep": "睡眠",
       "diaper": "おむつ",
       "other": "その他"
@@ -864,5 +866,26 @@
     "close": "ありがとう！",
     "replay": "もう一度見る",
     "babyFallback": "赤ちゃん"
+  },
+  "drinks": {
+    "kind": {
+      "milk": "ミルク",
+      "juice": "ジュース",
+      "r1": "R-1",
+      "other": "その他"
+    },
+    "label": {
+      "juice": "ジュース",
+      "r1": "R-1",
+      "other": "その他の飲み物"
+    },
+    "tileTitle": "ジュース・R-1など",
+    "name": "飲み物の名前",
+    "namePlaceholder": "例: 水、麦茶",
+    "defaultOthers": "水, 麦茶",
+    "r1Hint": "明治 R-1 ヨーグルトドリンク。ミルクの合計には含めません。",
+    "amountMl": "量 (ml)",
+    "kindLabel": "飲み物",
+    "part": "{{name}} {{ml}}ml"
   }
 }

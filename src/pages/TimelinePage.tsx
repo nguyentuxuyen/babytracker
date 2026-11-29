@@ -4,7 +4,9 @@ import i18n, { localeTag } from '../i18n';
 import { Alert, Box, Button, Card, CardActionArea, Chip, Snackbar, CardContent, Checkbox, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, FormGroup, IconButton, Stack, TextField, Typography } from '@mui/material';
 import { CloseIcon, DeleteIcon, EditIcon } from '../components/common/icons';
 import DayStatsCard from '../components/common/DayStatsCard';
-import { ACTIVITY_COLORS, formatDuration, getActivityColor, getActivityDetails, getActivityIcon, getActivityLabel, isSolidFeeding } from '../components/common/activityDisplay';
+import { SegmentedControl } from '../components/common/FormControls';
+import { drinkKindOf, type DrinkKind } from '../utils/drinks';
+import { ACTIVITY_COLORS, drinkColorOf, formatDuration, getActivityColor, getActivityDetails, getActivityIcon, getActivityLabel, isSolidFeeding } from '../components/common/activityDisplay';
 import DayBand from '../components/common/DayBand';
 import { useAuth } from '../hooks/useAuth';
 import { useMoments } from '../hooks/useMoments';
@@ -77,6 +79,7 @@ const TimelinePage: React.FC = () => {
     const [editSleepEndTime, setEditSleepEndTime] = useState('');
     const [editNotes, setEditNotes] = useState('');
     const [editFruit, setEditFruit] = useState('');
+    const [editDrink, setEditDrink] = useState<DrinkKind>('juice');
     const [editIsUrine, setEditIsUrine] = useState(false);
     const [editIsStool, setEditIsStool] = useState(false);
     const [savingEdit, setSavingEdit] = useState(false);
@@ -178,6 +181,7 @@ const TimelinePage: React.FC = () => {
         const notes = details.notes ? String(details.notes) : '';
         setEditNotes(notes);
         setEditFruit(details.fruit ? String(details.fruit) : '');
+        setEditDrink(drinkKindOf(details));
         setEditIsUrine(Boolean(details.isUrine));
         setEditIsStool(Boolean(details.isStool));
         setEditTime(new Date(activity.timestamp).toTimeString().slice(0, 5));
@@ -236,7 +240,10 @@ const TimelinePage: React.FC = () => {
                 delete details.foodGrams;
             }
         }
-        if (editingActivity.type === 'juice') details.fruit = editFruit.trim();
+        if (editingActivity.type === 'juice') {
+            details.drink = editDrink;
+            details.fruit = editDrink === 'r1' ? '' : editFruit.trim();
+        }
         if (editingActivity.type === 'diaper') {
             details.isUrine = editIsUrine;
             details.isStool = editIsStool;
@@ -440,7 +447,26 @@ const TimelinePage: React.FC = () => {
                     )}
                     {editingActivity?.type === 'juice' && (
                         <>
-                            <TextField label={t('juice.fruit')} placeholder={t('juice.fruitPlaceholder')} value={editFruit} onChange={(event) => setEditFruit(event.target.value)} inputProps={{ maxLength: 100 }} fullWidth size="small" sx={{ mt: 2 }} />
+                            <Box sx={{ mt: 2 }}>
+                                <SegmentedControl
+                                    color={drinkColorOf({ drink: editDrink })}
+                                    value={editDrink}
+                                    onChange={setEditDrink}
+                                    options={(['juice', 'r1', 'other'] as const).map((kind) => ({ value: kind, label: t(`drinks.kind.${kind}`) }))}
+                                />
+                            </Box>
+                            {editDrink !== 'r1' && (
+                                <TextField
+                                    label={editDrink === 'other' ? t('drinks.name') : t('juice.fruit')}
+                                    placeholder={editDrink === 'other' ? t('drinks.namePlaceholder') : t('juice.fruitPlaceholder')}
+                                    value={editFruit}
+                                    onChange={(event) => setEditFruit(event.target.value)}
+                                    inputProps={{ maxLength: 100 }}
+                                    fullWidth
+                                    size="small"
+                                    sx={{ mt: 2 }}
+                                />
+                            )}
                             <TextField label={t('juice.amountMl')} type="number" value={editAmount} onChange={(event) => setEditAmount(event.target.value)} fullWidth size="small" sx={{ mt: 2 }} />
                         </>
                     )}

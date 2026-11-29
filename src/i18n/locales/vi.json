@@ -113,7 +113,8 @@
       "measurement": "Thêm số đo",
       "bath": "Thêm lần tắm",
       "memo": "Thêm ghi chú",
-      "default": "Thêm hoạt động"
+      "default": "Thêm hoạt động",
+      "drinks": "Thêm đồ uống"
     },
     "quick": {
       "milk": "Sữa",
@@ -124,7 +125,8 @@
       "bath": "Tắm",
       "measurement": "Đo",
       "memo": "Ghi chú",
-      "wakeUp": "Thức dậy"
+      "wakeUp": "Thức dậy",
+      "drinks": "Uống"
     },
     "wakeWindow": {
       "label": "Cảnh báo thời gian thức:",
@@ -255,7 +257,7 @@
       "all": "Tất cả",
       "milk": "Sữa",
       "solid": "Ăn dặm",
-      "juice": "Nước ép",
+      "juice": "Đồ uống",
       "sleep": "Ngủ",
       "diaper": "Tã",
       "other": "Khác"
@@ -864,5 +866,26 @@
     "close": "Cảm ơn!",
     "replay": "Xem lại",
     "babyFallback": "bé"
+  },
+  "drinks": {
+    "kind": {
+      "milk": "Sữa",
+      "juice": "Nước ép",
+      "r1": "R1",
+      "other": "Khác"
+    },
+    "label": {
+      "juice": "Nước ép",
+      "r1": "R1",
+      "other": "Đồ uống khác"
+    },
+    "tileTitle": "Nước ép, R1…",
+    "name": "Tên đồ uống",
+    "namePlaceholder": "VD: nước lọc, trà lúa mạch",
+    "defaultOthers": "Nước lọc, Trà lúa mạch",
+    "r1Hint": "Sữa chua uống R-1 (Meiji). Không tính vào tổng sữa.",
+    "amountMl": "Lượng (ml)",
+    "kindLabel": "Loại đồ uống",
+    "part": "{{name}} {{ml}}ml"
   }
 }

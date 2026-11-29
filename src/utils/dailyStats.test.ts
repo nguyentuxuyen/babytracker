@@ -33,4 +33,21 @@ describe('calculateStatsForDate', () => {
         expect(stats.feeding).toEqual({ count: 1, totalAmount: 120 });
         expect(stats.juice).toEqual({ count: 3, totalAmount: 50, fruits: ['Cam', 'Táo'] });
     });
+
+    it('keeps R1 and other drinks apart from milk and from juice', () => {
+        const activities = [
+            { id: 'milk', type: 'feeding' as const, timestamp: september4, details: { amount: 150 } },
+            { id: 'j1', type: 'juice' as const, timestamp: september4, details: { fruit: 'Cam', amount: 30 } },
+            { id: 'r1', type: 'juice' as const, timestamp: september4, details: { drink: 'r1', amount: 50 } },
+            { id: 'o1', type: 'juice' as const, timestamp: september4, details: { drink: 'other', fruit: 'Trà lúa mạch', amount: 40 } }
+        ];
+
+        const stats = calculateStatsForDate(activities, september4);
+
+        expect(stats.feeding).toEqual({ count: 1, totalAmount: 150 });
+        expect(stats.juice).toEqual({ count: 1, totalAmount: 30, fruits: ['Cam'] });
+        expect(stats.r1).toEqual({ count: 1, totalAmount: 50 });
+        expect(stats.otherDrinks).toEqual({ count: 1, totalAmount: 40, names: ['Trà lúa mạch'] });
+        expect(stats.drinks).toEqual({ count: 3, totalAmount: 120 });
+    });
 });

@@ -22,8 +22,13 @@ export interface FeedingDetails {
     isAllergic?: boolean;
 }
 
+/** Drinks other than milk, all stored as `juice` records. */
+export type DrinkKind = 'juice' | 'r1' | 'other';
+
 export interface JuiceDetails {
-    /** Which fruit, as typed: "Cam", "Táo, cà rốt"; empty when not given. */
+    /** Which drink; older records without it are fruit juice. */
+    drink: DrinkKind;
+    /** Fruit for juice ("Cam", "Táo, cà rốt"), the drink's name for `other`; empty when not given. */
     fruit: string;
     /** ml; 0 when not given. */
     amount: number;
@@ -100,6 +105,7 @@ export interface NormalizedActivity {
 export declare const SCHEMA_VERSION: number;
 export declare const ACTIVITY_TYPES: ActivityType[];
 export declare const MILK_TYPES: MilkType[];
+export declare const DRINK_KINDS: DrinkKind[];
 export declare const MAX_FOODS_PER_MEAL: number;
 export declare function foodNamesOf(details: unknown): string[];
 export declare function foodGramsOf(details: unknown): Array<{ name: string; grams: number; estimated: boolean }>;

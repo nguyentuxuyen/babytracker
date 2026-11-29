@@ -118,6 +118,7 @@ describe('morning review from the reminder cron', () => {
                 milkProduct: null,
                 solidFoods: [{ name: 'cháo bí', meals: 1, grams: 60, reaction: 'enthusiastic', newThisWeek: true }],
                 juice: null,
+                otherDrinks: null,
                 weekFoods: [{ name: 'cháo bí', days: 1 }, { name: 'Cà rốt', days: 1 }]
             }
         });
@@ -193,6 +194,23 @@ describe('morning review from the reminder cron', () => {
         await dispatch();
 
         expect(reviewDoc()?.facts.juice).toEqual({ drinks: 2, ml: 50, fruits: ['Cam'] });
+        expect(reviewDoc()?.facts.yesterday).toMatchObject({ milkMl: 400, milkFeeds: 4 });
+    });
+
+    it('reports R1 and other drinks apart from milk and juice', async () => {
+        logYesterday();
+        addActivity('juice', jst(20, 9), { drink: 'r1', fruit: '', amount: 50 });
+        addActivity('juice', jst(20, 11), { drink: 'other', fruit: 'Trà lúa mạch', amount: 40 });
+        addActivity('juice', jst(20, 15), { fruit: 'Cam', amount: 30 });
+        vi.setSystemTime(jst(21, 9, 5));
+
+        await dispatch();
+
+        expect(reviewDoc()?.facts.juice).toEqual({ drinks: 1, ml: 30, fruits: ['Cam'] });
+        expect(reviewDoc()?.facts.otherDrinks).toEqual({
+            r1: { drinks: 1, ml: 50 },
+            other: { drinks: 1, ml: 40, names: ['Trà lúa mạch'] }
+        });
         expect(reviewDoc()?.facts.yesterday).toMatchObject({ milkMl: 400, milkFeeds: 4 });
     });
 

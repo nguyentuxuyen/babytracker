@@ -119,7 +119,8 @@
       "measurement": "Add measurement",
       "bath": "Add bath",
       "memo": "Add memo",
-      "default": "Add activity"
+      "default": "Add activity",
+      "drinks": "Add drink"
     },
     "quick": {
       "milk": "Milk",
@@ -130,7 +131,8 @@
       "bath": "Bath",
       "measurement": "Measure",
       "memo": "Memo",
-      "wakeUp": "Woke up"
+      "wakeUp": "Woke up",
+      "drinks": "Drinks"
     },
     "wakeWindow": {
       "label": "Wake window:",
@@ -266,7 +268,7 @@
       "all": "All",
       "milk": "Milk",
       "solid": "Solids",
-      "juice": "Juice",
+      "juice": "Drinks",
       "sleep": "Sleep",
       "diaper": "Diaper",
       "other": "Other"
@@ -883,5 +885,26 @@
     "close": "Thank you!",
     "replay": "See again",
     "babyFallback": "baby"
+  },
+  "drinks": {
+    "kind": {
+      "milk": "Milk",
+      "juice": "Juice",
+      "r1": "R1",
+      "other": "Other"
+    },
+    "label": {
+      "juice": "Juice",
+      "r1": "R1",
+      "other": "Other drink"
+    },
+    "tileTitle": "Juice, R1…",
+    "name": "Drink name",
+    "namePlaceholder": "e.g. water, barley tea",
+    "defaultOthers": "Water, Barley tea",
+    "r1Hint": "Meiji R-1 yogurt drink. Not counted in the milk total.",
+    "amountMl": "Amount (ml)",
+    "kindLabel": "Drink",
+    "part": "{{name}} {{ml}}ml"
   }
 }
