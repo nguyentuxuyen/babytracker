@@ -17,6 +17,7 @@ vi.mock('../contexts/BabyContext', () => ({ useBaby: () => ({ baby: { id: 'u1', 
 vi.mock('../contexts/DateContext', () => ({ useDateContext: () => ({ selectedDate: day, setSelectedDate: vi.fn() }) }));
 vi.mock('../hooks/useSleepTimer', () => ({ useSleepTimer: () => ({ ongoingSleep: null, elapsedSeconds: 0 }) }));
 vi.mock('../components/common/RecentDaysStrip', () => ({ default: () => null }));
+const measure = { id: 'measure-1', babyId: 'u1', type: 'measurement', timestamp: new Date(2026, 9, 31, 8, 0), details: { weight: 9200, height: 74, temperature: null, notes: '' } };
 let emitActivities: (list: unknown[]) => void = () => undefined;
 vi.mock('../firebase/firestore', () => ({
     firestore: {
@@ -138,5 +139,27 @@ describe('TimelinePage edit of a solid-food meal', () => {
         expect(saved.foodItems).toEqual(['Cơm']);
         expect(saved.foodItem).toBe('Cơm');
         expect(saved.foodGrams).toBeUndefined();
+    });
+});
+
+describe('TimelinePage edit of a measurement', () => {
+    it('shows weight, height and temperature like the add form and saves them', async () => {
+        await act(async () => emitActivities([milk, meal, measure]));
+        act(() => editButtonFor('9200g').click());
+        const dialog = document.querySelector('[role="dialog"]') as HTMLElement;
+        const field = (label: string) => [...dialog.querySelectorAll('.MuiTextField-root')]
+            .find((item) => item.querySelector('label')?.textContent?.startsWith(label))!.querySelector('input') as HTMLInputElement;
+        expect(field('Cân nặng').value).toBe('9200');
+        expect(field('Chiều cao').value).toBe('74');
+        expect(field('Nhiệt độ').value).toBe('');
+
+        act(() => setInput(field('Cân nặng'), '9350'));
+        act(() => setInput(field('Nhiệt độ'), '36.8'));
+        act(() => setInput(field('Chiều cao'), ''));
+        await act(async () => dialogButton('Lưu').click());
+
+        expect(firestore.updateActivity).toHaveBeenCalledWith('u1', 'measure-1', expect.objectContaining({
+            details: expect.objectContaining({ weight: 9350, height: null, temperature: 36.8 })
+        }));
     });
 });
