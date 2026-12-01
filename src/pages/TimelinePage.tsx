@@ -82,6 +82,10 @@ const TimelinePage: React.FC = () => {
     const [editDrink, setEditDrink] = useState<DrinkKind>('juice');
     const [editIsUrine, setEditIsUrine] = useState(false);
     const [editIsStool, setEditIsStool] = useState(false);
+    // Weight (g), height (cm), temperature (°C): the same three fields as the add form.
+    const [editWeight, setEditWeight] = useState('');
+    const [editHeight, setEditHeight] = useState('');
+    const [editTemperature, setEditTemperature] = useState('');
     const [savingEdit, setSavingEdit] = useState(false);
     // Solid-food meals: the dishes, the grams typed for each (by name) and a dish being typed.
     const [editFoods, setEditFoods] = useState<string[]>([]);
@@ -184,6 +188,9 @@ const TimelinePage: React.FC = () => {
         setEditDrink(drinkKindOf(details));
         setEditIsUrine(Boolean(details.isUrine));
         setEditIsStool(Boolean(details.isStool));
+        setEditWeight(details.weight ? String(details.weight) : '');
+        setEditHeight(details.height ? String(details.height) : '');
+        setEditTemperature(details.temperature ? String(details.temperature) : '');
         setEditTime(new Date(activity.timestamp).toTimeString().slice(0, 5));
         const portions = activity.type === 'feeding' && details.foodType === 'solid' ? foodPortionsOf(details) : [];
         setEditFoods(portions.map((portion) => portion.name));
@@ -247,6 +254,12 @@ const TimelinePage: React.FC = () => {
         if (editingActivity.type === 'diaper') {
             details.isUrine = editIsUrine;
             details.isStool = editIsStool;
+        }
+        if (editingActivity.type === 'measurement') {
+            // Same as the add form: an empty field is saved as null.
+            details.weight = editWeight ? Number(editWeight) : null;
+            details.height = editHeight ? Number(editHeight) : null;
+            details.temperature = editTemperature ? Number(editTemperature) : null;
         }
         let timestamp = editingActivity.timestamp;
         if (editingActivity.type === 'sleep' && editSleepStartTime && editSleepEndTime) {
@@ -540,6 +553,15 @@ const TimelinePage: React.FC = () => {
                                 <TextField label={t('feeding.amountG')} type="number" value={editAmount} onChange={(event) => setEditAmount(event.target.value)} fullWidth size="small" sx={{ mt: 2 }} />
                             )}
                         </Box>
+                    )}
+                    {editingActivity?.type === 'measurement' && (
+                        <>
+                            <Box sx={{ display: 'flex', gap: 1.5, mt: 2 }}>
+                                <TextField label={t('measurement.weightG')} type="number" value={editWeight} onChange={(event) => setEditWeight(event.target.value)} inputProps={{ inputMode: 'decimal' }} fullWidth size="small" />
+                                <TextField label={t('measurement.heightCm')} type="number" value={editHeight} onChange={(event) => setEditHeight(event.target.value)} inputProps={{ inputMode: 'decimal' }} fullWidth size="small" />
+                            </Box>
+                            <TextField label={t('measurement.temperatureC')} type="number" value={editTemperature} onChange={(event) => setEditTemperature(event.target.value)} inputProps={{ inputMode: 'decimal' }} fullWidth size="small" sx={{ mt: 2 }} />
+                        </>
                     )}
                     {editingActivity?.type === 'sleep' && (
                         <Box sx={{ display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, gap: 1.5, mt: 1 }}>
