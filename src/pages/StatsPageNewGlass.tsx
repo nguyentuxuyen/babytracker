@@ -964,18 +964,27 @@ const StatsPage: React.FC = () => {
                                     </Typography>
                                     <Typography sx={{ fontSize: '12px', color: '#5b6b75' }}>{t('feeding.solid')}</Typography>
                                 </Box>
-                                {/* Juice, R1, other drinks: own totals, never added to milk. */}
-                                {drinkSeries.map(({ kind }) => (
-                                    <Box key={kind}>
-                                        <Typography sx={{ fontSize: '18px', fontWeight: 700, color: drinkColorOf({ drink: kind }) }}>
-                                            {drinkTotals[kind]} ml
-                                        </Typography>
-                                        <Typography sx={{ fontSize: '12px', color: '#5b6b75' }}>{t(`drinks.label.${kind}`)}</Typography>
-                                    </Box>
-                                ))}
                             </Box>
-                            <Typography sx={{ fontSize: '14px', color: '#5b6b75', mb: 3 }}>
-                                {getPeriodLabel()}{drinkSeries.length > 0 ? ` · ${t('stats.drinksNotMilk')}` : ''}
+                            {/* Juice, R1, other drinks: a group of their own, never added to milk. */}
+                            {drinkSeries.length > 0 && (
+                                <Box sx={{ mt: 1.5, p: 1.25, borderRadius: '12px', bgcolor: '#f8fafc', border: '1px dashed #cbd5e1' }}>
+                                    <Typography sx={{ fontSize: '12px', fontWeight: 700, color: '#475569', mb: 0.5 }}>
+                                        {t('stats.notMilkGroup')}
+                                    </Typography>
+                                    <Box sx={{ display: 'flex', flexWrap: 'wrap', columnGap: 2.5, rowGap: 0.5, alignItems: 'flex-end' }}>
+                                        {drinkSeries.map(({ kind }) => (
+                                            <Box key={kind}>
+                                                <Typography sx={{ fontSize: '18px', fontWeight: 700, color: drinkColorOf({ drink: kind }) }}>
+                                                    {drinkTotals[kind]} ml
+                                                </Typography>
+                                                <Typography sx={{ fontSize: '12px', color: '#5b6b75' }}>{t(`drinks.label.${kind}`)}</Typography>
+                                            </Box>
+                                        ))}
+                                    </Box>
+                                </Box>
+                            )}
+                            <Typography sx={{ fontSize: '14px', color: '#5b6b75', mt: 1, mb: 3 }}>
+                                {getPeriodLabel()}
                             </Typography>
 
                             {/* Chart Area */}
@@ -1045,6 +1054,19 @@ const StatsPage: React.FC = () => {
                                         ))}
                                     </AreaChart>
                                 </ResponsiveContainer>
+                            </Box>
+                            {/* Legend: milk & solid (solid lines) vs drinks that are not milk (dashed). */}
+                            <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 1.5, rowGap: 0.5, mt: 1 }}>
+                                {[
+                                    { color: '#13a4ec', label: `${t('feeding.milk')} (ml)`, dashed: false },
+                                    { color: ACTIVITY_COLORS.solid, label: `${t('feeding.solid')} (g)`, dashed: false },
+                                    ...drinkSeries.map(({ kind }) => ({ color: drinkColorOf({ drink: kind }), label: `${t(`drinks.label.${kind}`)} (ml)`, dashed: true }))
+                                ].map((item) => (
+                                    <Box key={item.label} sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                                        <Box sx={{ width: 16, borderTop: `3px ${item.dashed ? 'dashed' : 'solid'} ${item.color}` }} />
+                                        <Typography sx={{ fontSize: '12px', fontWeight: 600, color: '#5b6b75' }}>{item.label}</Typography>
+                                    </Box>
+                                ))}
                             </Box>
                         </Card>
                     </Grid>

@@ -330,7 +330,7 @@
     "totalHours_one": "{{count}} hr total",
     "totalHours_other": "{{count}} hrs total",
     "growthChart": "Growth chart (WHO)",
-    "drinksNotMilk": "juice and R1 not counted as milk"
+    "notMilkGroup": "Not milk (R1, juice…) · not in the milk total"
   },
   "growth": {
     "combined": "Combined",
