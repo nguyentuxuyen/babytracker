@@ -11,7 +11,7 @@ import { getCurrentUser } from '../firebase/auth';
 import { useBaby } from '../contexts/BabyContext';
 import GrowthChart from '../components/common/GrowthChart';
 import { calculateSleepAnalytics } from '../utils/sleepStats';
-import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Area, AreaChart, BarChart, Bar } from 'recharts';
+import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Area, AreaChart } from 'recharts';
 import PageHeader from '../components/common/PageHeader';
 
 interface FilterType {
@@ -555,6 +555,8 @@ const StatsPage: React.FC = () => {
         r1: sum.r1 + day.r1Amount,
         other: sum.other + day.otherDrinkAmount
     }), { juice: 0, r1: 0, other: 0 }), [chartData]);
+    // Only the drinks drunk in this period get a total and a line on the nutrition chart.
+    const drinkSeries = useMemo(() => DRINK_SERIES.filter(({ kind }) => drinkTotals[kind] > 0), [drinkTotals]);
 
     const totalSleep = useMemo(() => {
         return chartData.reduce((sum, day) => sum + day.sleep, 0);
@@ -949,7 +951,7 @@ const StatsPage: React.FC = () => {
                             <Typography sx={{ fontSize: '16px', fontWeight: 600, color: '#101c22', mb: 0.5 }}>
                                 {t('stats.nutrition')}
                             </Typography>
-                            <Box sx={{ display: 'flex', gap: 3, mb: 0.5 }}>
+                            <Box sx={{ display: 'flex', flexWrap: 'wrap', columnGap: 2.5, rowGap: 1, mb: 0.5, alignItems: 'flex-end' }}>
                                 <Box>
                                     <Typography sx={{ fontSize: '24px', fontWeight: 700, color: '#13a4ec' }}>
                                         {totalMilk} ml
@@ -962,9 +964,18 @@ const StatsPage: React.FC = () => {
                                     </Typography>
                                     <Typography sx={{ fontSize: '12px', color: '#5b6b75' }}>{t('feeding.solid')}</Typography>
                                 </Box>
+                                {/* Juice, R1, other drinks: own totals, never added to milk. */}
+                                {drinkSeries.map(({ kind }) => (
+                                    <Box key={kind}>
+                                        <Typography sx={{ fontSize: '18px', fontWeight: 700, color: drinkColorOf({ drink: kind }) }}>
+                                            {drinkTotals[kind]} ml
+                                        </Typography>
+                                        <Typography sx={{ fontSize: '12px', color: '#5b6b75' }}>{t(`drinks.label.${kind}`)}</Typography>
+                                    </Box>
+                                ))}
                             </Box>
                             <Typography sx={{ fontSize: '14px', color: '#5b6b75', mb: 3 }}>
-                                {getPeriodLabel()}
+                                {getPeriodLabel()}{drinkSeries.length > 0 ? ` · ${t('stats.drinksNotMilk')}` : ''}
                             </Typography>
 
                             {/* Chart Area */}
@@ -1019,60 +1030,24 @@ const StatsPage: React.FC = () => {
                                             strokeLinecap="round"
                                             name={`${t('feeding.solid')} (g)`}
                                         />
+                                        {drinkSeries.map(({ kind, dataKey }) => (
+                                            <Area
+                                                key={kind}
+                                                type="monotone"
+                                                dataKey={dataKey}
+                                                stroke={drinkColorOf({ drink: kind })}
+                                                strokeWidth={2}
+                                                strokeDasharray="5 3"
+                                                fill="none"
+                                                strokeLinecap="round"
+                                                name={`${t(`drinks.label.${kind}`)} (ml)`}
+                                            />
+                                        ))}
                                     </AreaChart>
                                 </ResponsiveContainer>
                             </Box>
                         </Card>
                     </Grid>
-
-                    {/* Drinks other than milk (juice, R1, others), apart from the milk chart above. */}
-                    {drinkTotals.juice + drinkTotals.r1 + drinkTotals.other > 0 && (
-                    <Grid item xs={12} sm={6} lg={4}>
-                        <Card sx={{
-                            bgcolor: '#ffffff',
-                            borderRadius: '20px',
-                            border: '1px solid #e5e7eb',
-                            boxShadow: 'none',
-                            p: 2
-                        }}>
-                            <Typography sx={{ fontSize: '16px', fontWeight: 600, color: '#101c22', mb: 0.5 }}>
-                                {t('stats.otherDrinks')}
-                            </Typography>
-                            <Box sx={{ display: 'flex', flexWrap: 'wrap', columnGap: 3, rowGap: 1, mb: 0.5 }}>
-                                {DRINK_SERIES.filter(({ kind }) => drinkTotals[kind] > 0).map(({ kind }) => (
-                                    <Box key={kind}>
-                                        <Typography sx={{ fontSize: '24px', fontWeight: 700, color: drinkColorOf({ drink: kind }) }}>
-                                            {drinkTotals[kind]} ml
-                                        </Typography>
-                                        <Typography sx={{ fontSize: '12px', color: '#5b6b75' }}>{t(`drinks.label.${kind}`)}</Typography>
-                                    </Box>
-                                ))}
-                            </Box>
-                            <Typography sx={{ fontSize: '14px', color: '#5b6b75', mb: 3 }}>
-                                {getPeriodLabel()} · {t('stats.notMilk')}
-                            </Typography>
-                            <Box sx={{ minHeight: '220px' }}>
-                                <ResponsiveContainer width="100%" height={220}>
-                                    <BarChart data={chartData} margin={{ top: 10, right: 20, left: 0, bottom: 5 }}>
-                                        <XAxis dataKey="label" tick={{ fontSize: 12, fontWeight: 700, fill: '#5b6b75' }} axisLine={false} tickLine={false} />
-                                        <YAxis tick={{ fontSize: 12, fill: '#5b6b75' }} axisLine={false} tickLine={false} width={35} />
-                                        <Tooltip contentStyle={{ backgroundColor: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '8px', fontSize: '12px' }} />
-                                        {DRINK_SERIES.filter(({ kind }) => drinkTotals[kind] > 0).map(({ kind, dataKey }) => (
-                                            <Bar
-                                                key={kind}
-                                                dataKey={dataKey}
-                                                stackId="drinks"
-                                                fill={drinkColorOf({ drink: kind })}
-                                                name={`${t(`drinks.label.${kind}`)} (ml)`}
-                                                maxBarSize={28}
-                                            />
-                                        ))}
-                                    </BarChart>
-                                </ResponsiveContainer>
-                            </Box>
-                        </Card>
-                    </Grid>
-                    )}
 
                     {/* Sleep Analytics Card */}
                     <Grid item xs={12} sm={6} lg={4}>
