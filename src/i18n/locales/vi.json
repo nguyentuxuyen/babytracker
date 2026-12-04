@@ -315,7 +315,7 @@
     "perNight": "{{count}} lần / đêm",
     "totalHours": "Tổng {{count}} giờ",
     "growthChart": "Biểu đồ tăng trưởng (WHO)",
-    "drinksNotMilk": "nước ép, R1 không tính vào sữa"
+    "notMilkGroup": "Khác sữa (R1, nước ép…) · không tính vào sữa"
   },
   "growth": {
     "combined": "Cả hai",

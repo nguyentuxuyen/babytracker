@@ -315,7 +315,7 @@
     "perNight": "{{count}} 回 / 夜",
     "totalHours": "合計 {{count}}時間",
     "growthChart": "成長曲線 (WHO)",
-    "drinksNotMilk": "ジュース・R-1はミルクに含めない"
+    "notMilkGroup": "ミルク以外 (R-1・ジュースなど) · ミルクに含めない"
   },
   "growth": {
     "combined": "両方",
