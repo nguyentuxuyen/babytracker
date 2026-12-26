@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import i18n, { localeTag } from '../i18n';
-import { Alert, Box, Button, Card, CardActionArea, Chip, Snackbar, CardContent, Checkbox, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, FormGroup, IconButton, Stack, TextField, Typography } from '@mui/material';
+import { Alert, Autocomplete, Box, Button, Card, CardActionArea, Chip, Snackbar, CardContent, Checkbox, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, FormGroup, IconButton, Stack, TextField, Typography } from '@mui/material';
 import { CloseIcon, DeleteIcon, EditIcon } from '../components/common/icons';
 import DayStatsCard from '../components/common/DayStatsCard';
 import { SegmentedControl } from '../components/common/FormControls';
@@ -23,6 +23,7 @@ import { calculateStatsForDate } from '../utils/dailyStats';
 import { formatHoursMinutes } from '../i18n/format';
 import { MAX_FOODS_PER_MEAL, foodPortionsOf } from '../domain/activitySchema.mjs';
 import PageHeader from '../components/common/PageHeader';
+import { filterFoodItems } from '../utils/foodSearch';
 
 type FilterKey = 'all' | 'milk' | 'solid' | 'juice' | 'sleep' | 'diaper' | 'other';
 const FILTERS: FilterKey[] = ['all', 'milk', 'solid', 'juice', 'sleep', 'diaper', 'other'];
@@ -91,6 +92,9 @@ const TimelinePage: React.FC = () => {
     const [editFoods, setEditFoods] = useState<string[]>([]);
     const [editFoodGrams, setEditFoodGrams] = useState<Record<string, string>>({});
     const [editFoodInput, setEditFoodInput] = useState('');
+    const [editFoodMenuOpen, setEditFoodMenuOpen] = useState(false);
+    // Saved dish names (most recent first), for suggestions while typing, as on the add form.
+    const [foodMenu, setFoodMenu] = useState<string[] | null>(null);
     const selectedDateTime = selectedDate.getTime();
     const selectedActivities = useMemo(() => activities.filter((activity) => {
         const timestamp = new Date(activity.timestamp);
@@ -178,6 +182,15 @@ const TimelinePage: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     useEffect(() => () => flushPendingDelete(), []);
 
+    // Loaded once, the first time a solid meal is opened for editing.
+    const loadFoodMenu = () => {
+        if (!user?.uid || foodMenu !== null) return;
+        setFoodMenu([]);
+        void firestore.getFoodItems(user.uid)
+            .then((items) => setFoodMenu(items))
+            .catch(() => setFoodMenu(null));
+    };
+
     const openEdit = (activity: Activity) => {
         const details = activity.details as Record<string, unknown>;
         setEditingActivity(activity);
@@ -198,6 +211,8 @@ const TimelinePage: React.FC = () => {
             .filter((portion) => portions.length > 1 && portion.grams !== null)
             .map((portion) => [portion.name, String(portion.grams)])));
         setEditFoodInput('');
+        setEditFoodMenuOpen(false);
+        if (activity.type === 'feeding' && details.foodType === 'solid') loadFoodMenu();
 
         if (activity.type === 'sleep') {
             const endTime = new Date(activity.timestamp);
@@ -215,7 +230,7 @@ const TimelinePage: React.FC = () => {
     const isSolidEdit = editingActivity?.type === 'feeding'
         && (editingActivity.details as Record<string, unknown>)?.foodType === 'solid';
     const addEditFoods = (text: string) => {
-        const names = splitFoodNames(text);
+        const names = splitFoodNames(text).map((name) => knownFood(name) || name);
         if (names.length > 0) setEditFoods((current) => addUniqueFoods(current, names));
         setEditFoodInput('');
     };
@@ -226,6 +241,18 @@ const TimelinePage: React.FC = () => {
             const { [food]: _dropped, ...rest } = current;
             return rest;
         });
+    };
+    // A dish typed here for the first time joins the saved menu, as on the add form.
+    const knownFood = (name: string) => (foodMenu || []).find((item) => item.toLocaleLowerCase() === name.toLocaleLowerCase());
+    const rememberNewFoods = (foods: string[]) => {
+        const uid = user?.uid;
+        if (!uid || foodMenu === null) return;
+        const fresh = foods.filter((food) => !knownFood(food));
+        if (fresh.length === 0) return;
+        void fresh.reduce<Promise<void>>((chain, food) => chain.then(async () => {
+            const success = await firestore.addFoodItem(uid, food);
+            if (success) setFoodMenu((current) => [food, ...(current || [])]);
+        }), Promise.resolve());
     };
     const editTotalGrams = Math.round(editFoods.reduce((sum, food) => sum + gramsOf(editFoodGrams[food]), 0) * 10) / 10;
 
@@ -239,6 +266,7 @@ const TimelinePage: React.FC = () => {
             const foods = addUniqueFoods(editFoods, splitFoodNames(editFoodInput));
             details.foodItems = foods;
             details.foodItem = foods.join(', ');
+            rememberNewFoods(foods);
             const grams = foods.map((food) => gramsOf(editFoodGrams[food]));
             if (foods.length > 1 && grams.some((value) => value > 0)) {
                 details.foodGrams = grams;
@@ -497,20 +525,42 @@ const TimelinePage: React.FC = () => {
                                     ))}
                                 </Box>
                             )}
-                            <TextField
-                                label={editFoods.length > 0 ? t('feeding.addAnotherFood') : t('feeding.foodName')}
-                                placeholder={t('feeding.foodNamePlaceholder')}
-                                value={editFoodInput}
-                                onChange={(event) => setEditFoodInput(event.target.value)}
+                            <Autocomplete<string, false, false, true>
+                                freeSolo
+                                selectOnFocus
+                                handleHomeEndKeys
+                                options={(foodMenu || []).filter((item) => !editFoods.some((food) => food.toLocaleLowerCase() === item.toLocaleLowerCase()))}
+                                filterOptions={(options, state) => filterFoodItems(options, state.inputValue)}
+                                value={null}
+                                inputValue={editFoodInput}
+                                open={editFoodMenuOpen}
+                                onOpen={() => setEditFoodMenuOpen(true)}
+                                onClose={() => setEditFoodMenuOpen(false)}
+                                onChange={(_, newValue) => {
+                                    if (newValue) addEditFoods(newValue);
+                                    setEditFoodInput('');
+                                }}
+                                onInputChange={(_, newInputValue, reason) => {
+                                    // 'reset' is MUI echoing the picked option; onChange already handled it.
+                                    if (reason === 'reset') return;
+                                    setEditFoodInput(newInputValue);
+                                    if (reason === 'input') setEditFoodMenuOpen(true);
+                                }}
                                 onKeyDown={(event) => {
-                                    if (event.key === 'Enter' && editFoodInput.trim()) {
-                                        event.preventDefault();
-                                        addEditFoods(editFoodInput);
-                                    }
+                                    // Enter adds the dish instead of submitting.
+                                    if (event.key === 'Enter' && editFoodInput.trim()) event.preventDefault();
                                 }}
                                 onBlur={() => { if (editFoodInput.trim()) addEditFoods(editFoodInput); }}
-                                fullWidth
-                                size="small"
+                                ListboxProps={{ sx: { WebkitOverflowScrolling: 'touch', maxHeight: '220px' } }}
+                                renderInput={(params) => (
+                                    <TextField
+                                        {...params}
+                                        label={editFoods.length > 0 ? t('feeding.addAnotherFood') : t('feeding.foodName')}
+                                        placeholder={t('feeding.foodNamePlaceholder')}
+                                        fullWidth
+                                        size="small"
+                                    />
+                                )}
                             />
                             {editFoods.length > 1 ? (
                                 <Box sx={{ mt: 2 }}>
