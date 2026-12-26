@@ -28,7 +28,9 @@ vi.mock('../firebase/firestore', () => ({
             return () => undefined;
         }),
         deleteActivity: vi.fn(async () => true),
-        updateActivity: vi.fn(async () => true)
+        updateActivity: vi.fn(async () => true),
+        getFoodItems: vi.fn(async () => ['Bí đỏ', 'Chuối', 'Cơm']),
+        addFoodItem: vi.fn(async () => true)
     }
 }));
 
@@ -124,6 +126,33 @@ describe('TimelinePage edit of a solid-food meal', () => {
         expect(firestore.updateActivity).toHaveBeenCalledWith('u1', 'meal-1', expect.objectContaining({
             details: expect.objectContaining({ foodItems: ['Cơm', 'Bơ'], foodItem: 'Cơm, Bơ', foodGrams: [50, 20], amount: 70 })
         }));
+    });
+
+    it('suggests saved dish names while typing and saves a new name to the menu', async () => {
+        await act(async () => editButtonFor('Cơm').click());
+        const dialog = document.querySelector('[role="dialog"]') as HTMLElement;
+        const foodInput = dialog.querySelector('input[placeholder]:not([type="number"]):not([type="time"])') as HTMLInputElement;
+        act(() => { foodInput.focus(); setInput(foodInput, 'bi do'); });
+
+        // Accent-insensitive; dishes already in the meal are not offered again.
+        const options = () => [...document.querySelectorAll('[role="option"]')].map((item) => item.textContent);
+        expect(options()).toEqual(['Bí đỏ']);
+        act(() => setInput(foodInput, 'c'));
+        expect(options()).not.toContain('Cơm');
+
+        act(() => setInput(foodInput, 'bi'));
+        const pumpkin = [...document.querySelectorAll('[role="option"]')].find((item) => item.textContent === 'Bí đỏ') as HTMLElement;
+        act(() => pumpkin.click());
+        expect([...dialog.querySelectorAll('.MuiChip-root')].map((chip) => chip.textContent)).toContain('Bí đỏ');
+
+        act(() => setInput(foodInput, 'Táo'));
+        act(() => { foodInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); });
+        await act(async () => dialogButton('Lưu').click());
+
+        const saved = (firestore.updateActivity as ReturnType<typeof vi.fn>).mock.calls[0][2].details;
+        expect(saved.foodItems).toEqual(['Cơm', 'Chuối', 'Bí đỏ', 'Táo']);
+        expect(firestore.addFoodItem).toHaveBeenCalledTimes(1);
+        expect(firestore.addFoodItem).toHaveBeenCalledWith('u1', 'Táo');
     });
 
     it('drops a dish and its grams with the ✕ on its grams row', async () => {
