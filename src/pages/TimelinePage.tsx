@@ -420,7 +420,7 @@ const TimelinePage: React.FC = () => {
                             <CardActionArea
                                 key={activity.id}
                                 onClick={() => openEdit(activity)}
-                                sx={{ display: 'flex', alignItems: 'center', gap: 1.25, px: 1.5, py: 1, minHeight: 52, borderRadius: 0, borderTop: index === 0 ? 'none' : '1px solid #f1f5f9' }}
+                                sx={{ display: 'flex', alignItems: 'center', gap: 1.25, px: 1.5, py: 1, minHeight: 60, borderRadius: 0, borderTop: index === 0 ? 'none' : '1px solid #f1f5f9' }}
                             >
                                 <Typography sx={{ width: 44, flexShrink: 0, fontSize: 14, fontWeight: 700, color: '#101c22', fontVariantNumeric: 'tabular-nums' }}>
                                     {new Date(activity.timestamp).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}
@@ -437,7 +437,12 @@ const TimelinePage: React.FC = () => {
                                         <Typography noWrap sx={{ fontSize: 12, color: '#5b6b75' }}>{gap}</Typography>
                                     )}
                                 </Box>
-                                <EditIcon aria-hidden sx={{ fontSize: 16, color: '#94a3b8', flexShrink: 0 }} />
+                                <Box
+                                    aria-hidden
+                                    sx={{ width: 40, height: 40, mr: -0.5, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, bgcolor: '#f1f5f9', color: '#475569' }}
+                                >
+                                    <EditIcon sx={{ fontSize: 20 }} />
+                                </Box>
                             </CardActionArea>
                         );
                     })}
