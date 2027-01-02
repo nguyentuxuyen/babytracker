@@ -1,7 +1,7 @@
 const { db, admin } = require('./_admin');
 const { verifyUserFromRequest } = require('./_auth');
 const { parseWithGemini, analyzeDailyTrends, sanitizeInsightSummary } = require('./gemini');
-const { loadSchema, isActivityValidationError } = require('./_schema');
+const { loadSchema, loadInputCheck, isActivityValidationError } = require('./_schema');
 const { parseUserTimestamp, formatLocalIso, normalizeOffset } = require('./_time');
 const { consumeAiQuota } = require('./_quota');
 const { withDefaultMilkType } = require('./_feedingSettings');
@@ -29,6 +29,13 @@ async function executeTool(tool, params, uid, utcOffsetMinutes, res) {
       timestamp,
       details: await withDefaultMilkType(uid, params.activityType, params.details)
     });
+    // Same check as the app's forms: no 0 ml feed, no empty diaper or measurement, no time still to come.
+    const { checkActivityInput } = await loadInputCheck();
+    const { errors } = checkActivityInput(activity);
+    if (errors.length > 0) {
+      sendError(res, 400, 'Thiếu hoặc sai thông tin', { code: 'ACTIVITY_INCOMPLETE', issues: errors });
+      return true;
+    }
 
     const docRef = db.collection('users').doc(uid).collection('activities').doc();
     await docRef.set({ ...activity, createdAt: admin.firestore.FieldValue.serverTimestamp() });

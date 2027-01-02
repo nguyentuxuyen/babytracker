@@ -6,6 +6,8 @@ import { useAuth } from '../../contexts/AuthContext';
 import { parseAssistantCommand } from '../../services/assistantCore';
 import { executeAssistantCommand } from '../../services/assistantApi';
 import { localeTag } from '../../i18n';
+import { checkActivityInput } from '../../domain/activityInput.mjs';
+import { InputIssues, useInputCheck } from './InputIssues';
 
 type AssistantComposerProps = {
     babyId?: string;
@@ -22,6 +24,8 @@ export const AssistantComposer: React.FC<AssistantComposerProps> = ({ babyId, se
     const [severity, setSeverity] = useState<'success' | 'info' | 'warning' | 'error'>('info');
     const [listening, setListening] = useState(false);
     const recognitionRef = useRef<any>(null);
+    // What the local parser read is checked like the form: 0 ml is not saved, an odd number is asked again.
+    const inputCheck = useInputCheck();
 
     const toggleVoiceInput = () => {
         const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
@@ -71,6 +75,13 @@ export const AssistantComposer: React.FC<AssistantComposerProps> = ({ babyId, se
         // On production, executeAssistantCommand sends raw text to Gemini and ignores
         // command.tool entirely — so we skip the 'unknown' guard here.
         const command = parseAssistantCommand(input, { selectedDate, babyId });
+        if (command.tool === 'create_activity') {
+            const { activityType, details, timestamp } = command.params || {};
+            if (!inputCheck.allowSave(checkActivityInput({ type: activityType || 'feeding', details: details || {}, timestamp }))) {
+                setMessage('');
+                return;
+            }
+        }
 
         try {
             setLoading(true);
@@ -97,7 +108,7 @@ export const AssistantComposer: React.FC<AssistantComposerProps> = ({ babyId, se
             <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1 }}>
                 <TextField
                     value={text}
-                    onChange={(event) => setText(event.target.value)}
+                    onChange={(event) => { setText(event.target.value); inputCheck.reset(); }}
                     onKeyDown={(event) => {
                         if (event.key === 'Enter' && !event.shiftKey) {
                             event.preventDefault();
@@ -155,6 +166,8 @@ export const AssistantComposer: React.FC<AssistantComposerProps> = ({ babyId, se
             >
                 {loading ? <CircularProgress size={18} color="inherit" /> : t('assistant.recordWithAi')}
             </Button>
+
+            <InputIssues issues={inputCheck.issues} confirmKey="confirmHintAi" sx={{ mt: 1.5 }} />
 
             {message && (
                 <Alert severity={severity} sx={{ mt: 1.5, py: 0, borderRadius: '12px' }}>

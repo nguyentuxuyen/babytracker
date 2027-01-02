@@ -127,6 +127,10 @@ export const executeAssistantCommand = async (
     }
 
     if (!response.ok) {
+        // The AI read something incomplete, such as a feed without ml: say what is missing.
+        if (payload?.code === 'ACTIVITY_INCOMPLETE' && Array.isArray(payload.issues) && payload.issues.length > 0) {
+            throw new Error(payload.issues.map((issue: { key: string; params?: Record<string, unknown> }) => String(i18n.t(`validation.${issue.key}` as any, issue.params as any))).join(' '));
+        }
         // Surface the real error to the UI — no silent swallowing
         const detail = payload?.details ? ` — ${payload.details}` : '';
         throw new Error(`${payload?.error ?? i18n.t('assistant.api.serverError')}${detail} (HTTP ${response.status})`);

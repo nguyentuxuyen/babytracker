@@ -888,5 +888,27 @@
     "amountMl": "Lượng (ml)",
     "kindLabel": "Loại đồ uống",
     "part": "{{name}} {{ml}}ml"
+  },
+  "validation": {
+    "amountRequired": "Nhập số ml (lớn hơn 0).",
+    "gramsRequired": "Nhập số gam (lớn hơn 0).",
+    "amountTooLarge": "{{amount}} {{unit}} quá lớn (tối đa {{max}} {{unit}}).",
+    "amountUnusual": "{{amount}} {{unit}} nhiều hơn bình thường.",
+    "foodRequired": "Chọn hoặc nhập ít nhất một món.",
+    "sleepRequired": "Chọn giờ ngủ và giờ thức (giấc ngủ phải dài hơn 0 phút).",
+    "sleepTooLong": "Giấc ngủ không thể dài hơn 24 tiếng.",
+    "sleepUnusual": "Giấc ngủ dài {{hours}} giờ {{minutes}} phút. Kiểm tra lại giờ ngủ và giờ thức.",
+    "diaperRequired": "Chọn tè, ị hoặc cả hai.",
+    "measurementRequired": "Nhập cân nặng, chiều cao hoặc nhiệt độ.",
+    "weightInvalid": "Cân nặng phải lớn hơn 0 và tối đa {{max}} g.",
+    "weightMaybeKg": "Cân nặng {{weight}} g rất nhẹ. Ô này tính bằng gam (ví dụ 9500), không phải kg.",
+    "weightUnusual": "Cân nặng {{weight}} g lớn hơn bình thường.",
+    "heightInvalid": "Chiều cao phải lớn hơn 0 và tối đa {{max}} cm.",
+    "heightUnusual": "Chiều cao {{height}} cm khác thường.",
+    "temperatureInvalid": "Nhiệt độ phải từ {{min}} đến {{max}} °C.",
+    "temperatureUnusual": "Nhiệt độ {{temperature}} °C khác thường.",
+    "futureTime": "Giờ này chưa tới. Chọn giờ đã qua.",
+    "confirmHint": "Nếu đúng, bấm Lưu lần nữa.",
+    "confirmHintAi": "Nếu đúng, bấm Ghi bằng AI lần nữa."
   }
 }

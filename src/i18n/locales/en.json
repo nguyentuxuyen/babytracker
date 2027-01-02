@@ -907,5 +907,27 @@
     "amountMl": "Amount (ml)",
     "kindLabel": "Drink",
     "part": "{{name}} {{ml}}ml"
+  },
+  "validation": {
+    "amountRequired": "Enter the amount in ml (more than 0).",
+    "gramsRequired": "Enter the amount in grams (more than 0).",
+    "amountTooLarge": "{{amount}} {{unit}} is too much (max {{max}} {{unit}}).",
+    "amountUnusual": "{{amount}} {{unit}} is more than usual.",
+    "foodRequired": "Pick or type at least one dish.",
+    "sleepRequired": "Pick the sleep start and wake-up time (the sleep must be longer than 0 minutes).",
+    "sleepTooLong": "A sleep cannot be longer than 24 hours.",
+    "sleepUnusual": "This sleep is {{hours}} h {{minutes}} min long. Check the start and wake-up time.",
+    "diaperRequired": "Pick pee, poo or both.",
+    "measurementRequired": "Enter weight, height or temperature.",
+    "weightInvalid": "Weight must be more than 0 and at most {{max}} g.",
+    "weightMaybeKg": "A weight of {{weight}} g is very light. This field is in grams (e.g. 9500), not kg.",
+    "weightUnusual": "A weight of {{weight}} g is more than usual.",
+    "heightInvalid": "Height must be more than 0 and at most {{max}} cm.",
+    "heightUnusual": "A height of {{height}} cm is unusual.",
+    "temperatureInvalid": "Temperature must be between {{min}} and {{max}} °C.",
+    "temperatureUnusual": "A temperature of {{temperature}} °C is unusual.",
+    "futureTime": "This time has not come yet. Pick a past time.",
+    "confirmHint": "If this is right, tap Save again.",
+    "confirmHintAi": "If this is right, tap Log with AI again."
   }
 }

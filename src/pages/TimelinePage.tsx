@@ -24,6 +24,8 @@ import { formatHoursMinutes } from '../i18n/format';
 import { MAX_FOODS_PER_MEAL, foodPortionsOf } from '../domain/activitySchema.mjs';
 import PageHeader from '../components/common/PageHeader';
 import { filterFoodItems } from '../utils/foodSearch';
+import { checkActivityInput } from '../domain/activityInput.mjs';
+import { InputIssues, useInputCheck } from '../components/common/InputIssues';
 
 type FilterKey = 'all' | 'milk' | 'solid' | 'juice' | 'sleep' | 'diaper' | 'other';
 const FILTERS: FilterKey[] = ['all', 'milk', 'solid', 'juice', 'sleep', 'diaper', 'other'];
@@ -256,9 +258,14 @@ const TimelinePage: React.FC = () => {
     };
     const editTotalGrams = Math.round(editFoods.reduce((sum, food) => sum + gramsOf(editFoodGrams[food]), 0) * 10) / 10;
 
+    // Same checks as the add form; the message clears as soon as a field changes.
+    const editCheck = useInputCheck();
+    const resetEditCheck = editCheck.reset;
+    useEffect(() => { resetEditCheck(); }, [editingActivity, editAmount, editTime, editSleepStartTime, editSleepEndTime, editIsUrine, editIsStool,
+        editWeight, editHeight, editTemperature, editFoods, editFoodGrams, editFoodInput, editDrink, resetEditCheck]);
+
     const saveEdit = async () => {
         if (!user?.uid || !editingActivity) return;
-        setSavingEdit(true);
         const details = { ...(editingActivity.details as Record<string, unknown>) };
         if ('amount' in details) details.amount = Number(editAmount) || 0;
         if (isSolidEdit) {
@@ -266,7 +273,6 @@ const TimelinePage: React.FC = () => {
             const foods = addUniqueFoods(editFoods, splitFoodNames(editFoodInput));
             details.foodItems = foods;
             details.foodItem = foods.join(', ');
-            rememberNewFoods(foods);
             const grams = foods.map((food) => gramsOf(editFoodGrams[food]));
             if (foods.length > 1 && grams.some((value) => value > 0)) {
                 details.foodGrams = grams;
@@ -315,6 +321,9 @@ const TimelinePage: React.FC = () => {
             }
         }
 
+        if (!editCheck.allowSave(checkActivityInput({ type: editingActivity.type, details, timestamp }))) return;
+        if (isSolidEdit) rememberNewFoods((details.foodItems as string[]) || []);
+        setSavingEdit(true);
         const updated = await firestore.updateActivity(user.uid, editingActivity.id, {
             type: editingActivity.type,
             details,
@@ -480,7 +489,7 @@ const TimelinePage: React.FC = () => {
                 <DialogTitle>{t('timeline.edit')}</DialogTitle>
                 <DialogContent>
                     {editingActivity && editingActivity.type !== 'sleep' && (
-                        <TextField label={t('activities.form.time')} type="time" value={editTime} onChange={(event) => setEditTime(event.target.value)} fullWidth size="small" InputLabelProps={{ shrink: true }} sx={{ mt: 1 }} />
+                        <TextField label={t('activities.form.time')} type="time" value={editTime} error={editCheck.hasIssue('time')} onChange={(event) => setEditTime(event.target.value)} fullWidth size="small" InputLabelProps={{ shrink: true }} sx={{ mt: 1 }} />
                     )}
                     {editingActivity?.type === 'diaper' && (
                         <FormGroup row sx={{ mt: 1 }}>
@@ -489,7 +498,7 @@ const TimelinePage: React.FC = () => {
                         </FormGroup>
                     )}
                     {editingActivity?.type === 'feeding' && !isSolidEdit && (
-                        <TextField label={t('feeding.amountMl')} type="number" value={editAmount} onChange={(event) => setEditAmount(event.target.value)} fullWidth size="small" sx={{ mt: 2 }} />
+                        <TextField label={t('feeding.amountMl')} type="number" value={editAmount} error={editCheck.hasIssue('amount')} onChange={(event) => setEditAmount(event.target.value)} fullWidth size="small" sx={{ mt: 2 }} />
                     )}
                     {editingActivity?.type === 'juice' && (
                         <>
@@ -513,7 +522,7 @@ const TimelinePage: React.FC = () => {
                                     sx={{ mt: 2 }}
                                 />
                             )}
-                            <TextField label={t('juice.amountMl')} type="number" value={editAmount} onChange={(event) => setEditAmount(event.target.value)} fullWidth size="small" sx={{ mt: 2 }} />
+                            <TextField label={t('juice.amountMl')} type="number" value={editAmount} error={editCheck.hasIssue('amount')} onChange={(event) => setEditAmount(event.target.value)} fullWidth size="small" sx={{ mt: 2 }} />
                         </>
                     )}
                     {isSolidEdit && (
@@ -605,26 +614,27 @@ const TimelinePage: React.FC = () => {
                                     )}
                                 </Box>
                             ) : (
-                                <TextField label={t('feeding.amountG')} type="number" value={editAmount} onChange={(event) => setEditAmount(event.target.value)} fullWidth size="small" sx={{ mt: 2 }} />
+                                <TextField label={t('feeding.amountG')} type="number" value={editAmount} error={editCheck.hasIssue('amount')} onChange={(event) => setEditAmount(event.target.value)} fullWidth size="small" sx={{ mt: 2 }} />
                             )}
                         </Box>
                     )}
                     {editingActivity?.type === 'measurement' && (
                         <>
                             <Box sx={{ display: 'flex', gap: 1.5, mt: 2 }}>
-                                <TextField label={t('measurement.weightG')} type="number" value={editWeight} onChange={(event) => setEditWeight(event.target.value)} inputProps={{ inputMode: 'decimal' }} fullWidth size="small" />
-                                <TextField label={t('measurement.heightCm')} type="number" value={editHeight} onChange={(event) => setEditHeight(event.target.value)} inputProps={{ inputMode: 'decimal' }} fullWidth size="small" />
+                                <TextField label={t('measurement.weightG')} type="number" value={editWeight} error={editCheck.hasIssue('weight')} onChange={(event) => setEditWeight(event.target.value)} inputProps={{ inputMode: 'decimal' }} fullWidth size="small" />
+                                <TextField label={t('measurement.heightCm')} type="number" value={editHeight} error={editCheck.hasIssue('height')} onChange={(event) => setEditHeight(event.target.value)} inputProps={{ inputMode: 'decimal' }} fullWidth size="small" />
                             </Box>
-                            <TextField label={t('measurement.temperatureC')} type="number" value={editTemperature} onChange={(event) => setEditTemperature(event.target.value)} inputProps={{ inputMode: 'decimal' }} fullWidth size="small" sx={{ mt: 2 }} />
+                            <TextField label={t('measurement.temperatureC')} type="number" value={editTemperature} error={editCheck.hasIssue('temperature')} onChange={(event) => setEditTemperature(event.target.value)} inputProps={{ inputMode: 'decimal' }} fullWidth size="small" sx={{ mt: 2 }} />
                         </>
                     )}
                     {editingActivity?.type === 'sleep' && (
                         <Box sx={{ display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, gap: 1.5, mt: 1 }}>
-                            <TextField label={t('sleep.startTime')} type="time" value={editSleepStartTime} onChange={(event) => setEditSleepStartTime(event.target.value)} fullWidth size="small" InputLabelProps={{ shrink: true }} />
-                            <TextField label={t('sleep.endTime')} type="time" value={editSleepEndTime} onChange={(event) => setEditSleepEndTime(event.target.value)} fullWidth size="small" InputLabelProps={{ shrink: true }} />
+                            <TextField label={t('sleep.startTime')} type="time" value={editSleepStartTime} error={editCheck.hasIssue('duration', 'time')} onChange={(event) => setEditSleepStartTime(event.target.value)} fullWidth size="small" InputLabelProps={{ shrink: true }} />
+                            <TextField label={t('sleep.endTime')} type="time" value={editSleepEndTime} error={editCheck.hasIssue('duration', 'time')} onChange={(event) => setEditSleepEndTime(event.target.value)} fullWidth size="small" InputLabelProps={{ shrink: true }} />
                         </Box>
                     )}
                     <TextField label={t('common.notes')} value={editNotes} onChange={(event) => setEditNotes(event.target.value)} fullWidth multiline minRows={2} size="small" sx={{ mt: 2 }} />
+                    <InputIssues issues={editCheck.issues} sx={{ mt: 2 }} />
                 </DialogContent>
                 <DialogActions>
                     <Button
@@ -636,7 +646,7 @@ const TimelinePage: React.FC = () => {
                         {t('timeline.deleteShort')}
                     </Button>
                     <Button onClick={() => setEditingActivity(null)}>{t('common.cancel')}</Button>
-                    <Button variant="contained" onClick={() => void saveEdit()} disabled={savingEdit || (editingActivity?.type === 'diaper' && !editIsUrine && !editIsStool)}>
+                    <Button variant="contained" onClick={() => void saveEdit()} disabled={savingEdit}>
                         {savingEdit ? <CircularProgress size={16} color="inherit" /> : t('common.save')}
                     </Button>
                 </DialogActions>
