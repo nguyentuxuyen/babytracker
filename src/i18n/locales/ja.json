@@ -888,5 +888,27 @@
     "amountMl": "量 (ml)",
     "kindLabel": "飲み物",
     "part": "{{name}} {{ml}}ml"
+  },
+  "validation": {
+    "amountRequired": "量（ml）を入力してください（0より大きい数）。",
+    "gramsRequired": "量（g）を入力してください（0より大きい数）。",
+    "amountTooLarge": "{{amount}}{{unit}}は多すぎます（最大{{max}}{{unit}}）。",
+    "amountUnusual": "{{amount}}{{unit}}はいつもより多いです。",
+    "foodRequired": "食べ物を1つ以上選ぶか入力してください。",
+    "sleepRequired": "寝た時刻と起きた時刻を選んでください（0分より長く）。",
+    "sleepTooLong": "睡眠は24時間を超えられません。",
+    "sleepUnusual": "睡眠が{{hours}}時間{{minutes}}分です。時刻を確認してください。",
+    "diaperRequired": "おしっこ、うんち、または両方を選んでください。",
+    "measurementRequired": "体重、身長、体温のどれかを入力してください。",
+    "weightInvalid": "体重は0より大きく、{{max}}g以下にしてください。",
+    "weightMaybeKg": "体重{{weight}}gはとても軽いです。この欄はg単位です（例：9500）。",
+    "weightUnusual": "体重{{weight}}gはいつもより重いです。",
+    "heightInvalid": "身長は0より大きく、{{max}}cm以下にしてください。",
+    "heightUnusual": "身長{{height}}cmは珍しい値です。",
+    "temperatureInvalid": "体温は{{min}}〜{{max}}℃にしてください。",
+    "temperatureUnusual": "体温{{temperature}}℃は珍しい値です。",
+    "futureTime": "まだ来ていない時刻です。過ぎた時刻を選んでください。",
+    "confirmHint": "正しければ、もう一度保存を押してください。",
+    "confirmHintAi": "正しければ、もう一度AIで記録を押してください。"
   }
 }

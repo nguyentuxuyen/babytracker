@@ -101,3 +101,18 @@ describe('bath with a diaper change', () => {
         expect(localStorage.getItem('babytracker.bathDiaperKind')).toBe('none');
     });
 });
+
+describe('checks on save', () => {
+    const openTile = async (name: string) => {
+        const label = [...container.querySelectorAll('*')].find((el) => el.children.length === 0 && el.textContent?.trim() === name) as HTMLElement;
+        await act(async () => { label.click(); });
+    };
+
+    it('does not save a milk feed without ml and says why', async () => {
+        await openTile('Uống');
+        await save();
+
+        expect(firestore.saveActivity).not.toHaveBeenCalled();
+        expect(document.body.textContent).toContain('Nhập số ml (lớn hơn 0).');
+    });
+});

@@ -35,6 +35,8 @@ import { getWakeWindowStatus } from '../utils/sleepStats';
 import { DEFAULT_MILK_TYPE_EVENT, loadCachedDefaultMilkType } from '../utils/feedingSettings';
 import type { MilkType } from '../domain/activitySchema.mjs';
 import { MAX_FOODS_PER_MEAL } from '../domain/activitySchema.mjs';
+import { FUTURE_TOLERANCE_MS, checkActivityInput } from '../domain/activityInput.mjs';
+import { InputIssues, useInputCheck } from '../components/common/InputIssues';
 
 const isSameLocalDay = (left: Date, right: Date) => (
     left.getFullYear() === right.getFullYear()
@@ -557,6 +559,11 @@ const ActivitiesPage: React.FC = () => {
         }));
     };
 
+    // Checks the form on Save (0 ml, nothing ticked, a time still to come...); cleared as soon as the user edits.
+    const inputCheck = useInputCheck();
+    const resetInputCheck = inputCheck.reset;
+    useEffect(() => { resetInputCheck(); }, [formData, foodInput, bulkTimes, isBulkMode, showForm, resetInputCheck]);
+
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         
@@ -695,6 +702,22 @@ const ActivitiesPage: React.FC = () => {
                 timestamp: timestamp,
                 details: details
             };
+
+            // Bulk mode saves one record per listed time instead of the form's time.
+            const bulkTimestamps = isBulkMode && !editingActivity
+                ? bulkTimes.filter((time) => /^([01]\d|2[0-3]):([0-5]\d)$/.test(time.trim())).map((time) => {
+                    const [hours, minutes] = time.trim().split(':').map(Number);
+                    const at = new Date(selectedDate);
+                    at.setHours(hours, minutes, 0, 0);
+                    return at;
+                })
+                : [timestamp];
+            const check = checkActivityInput({ type: activityData.type, details, timestamp: bulkTimestamps[0] ?? timestamp });
+            if (!check.errors.some((issue) => issue.key === 'futureTime')
+                && bulkTimestamps.some((at) => at.getTime() > Date.now() + FUTURE_TOLERANCE_MS)) {
+                check.errors.push({ field: 'time', key: 'futureTime' });
+            }
+            if (!inputCheck.allowSave(check)) return;
 
             if (editingActivity) {
                 // Update existing activity - for now just delete and recreate
@@ -1716,6 +1739,7 @@ const ActivitiesPage: React.FC = () => {
                                             inputMode="decimal"
                                             inputProps={{ inputMode: 'decimal', pattern: '[0-9]*' }}
                                             value={formData.amount}
+                                            error={inputCheck.hasIssue('amount')}
                                             onChange={(e) => setFormData({ ...formData, amount: e.target.value })}
                                             fullWidth
                                             variant="filled" sx={fieldSx}
@@ -1757,6 +1781,7 @@ const ActivitiesPage: React.FC = () => {
                                                 inputMode="decimal"
                                                 inputProps={{ inputMode: 'decimal', pattern: '[0-9]*' }}
                                                 value={formData.amount}
+                                                error={inputCheck.hasIssue('amount')}
                                                 onChange={(e) => setFormData({ ...formData, amount: e.target.value })}
                                                 fullWidth
                                                 variant="filled" sx={fieldSx}
@@ -1904,6 +1929,7 @@ const ActivitiesPage: React.FC = () => {
                                                         inputMode="decimal"
                                                         inputProps={{ inputMode: 'decimal', pattern: '[0-9]*' }}
                                                         value={formData.amount}
+                                                        error={inputCheck.hasIssue('amount')}
                                                         onChange={(e) => setFormData({ ...formData, amount: e.target.value })}
                                                         fullWidth
                                                         variant="filled" sx={fieldSx}
@@ -2085,6 +2111,7 @@ const ActivitiesPage: React.FC = () => {
                                                 label={t('measurement.weightG')}
                                                 type="number"
                                                 value={formData.weight}
+                                                error={inputCheck.hasIssue('weight')}
                                                 onChange={(e) => setFormData({ ...formData, weight: e.target.value })}
                                                 fullWidth
                                                 variant="filled" sx={fieldSx}
@@ -2093,6 +2120,7 @@ const ActivitiesPage: React.FC = () => {
                                                 label={t('measurement.heightCm')}
                                                 type="number"
                                                 value={formData.height}
+                                                error={inputCheck.hasIssue('height')}
                                                 onChange={(e) => setFormData({ ...formData, height: e.target.value })}
                                                 fullWidth
                                                 variant="filled" sx={fieldSx}
@@ -2102,6 +2130,7 @@ const ActivitiesPage: React.FC = () => {
                                             label={t('measurement.temperatureC')}
                                             type="number"
                                             value={formData.temperature}
+                                            error={inputCheck.hasIssue('temperature')}
                                             onChange={(e) => setFormData({ ...formData, temperature: e.target.value })}
                                             fullWidth
                                             variant="filled" sx={fieldSx}
@@ -2195,6 +2224,7 @@ const ActivitiesPage: React.FC = () => {
                             bottom: 0,
                             zIndex: 10
                         }}>
+                            <InputIssues issues={inputCheck.issues} sx={{ mb: 1.5 }} />
                             <Box sx={{ display: 'flex', gap: 2 }}>
                                 <MuiButton
                                     onClick={() => {

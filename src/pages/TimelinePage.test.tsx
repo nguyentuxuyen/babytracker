@@ -191,4 +191,39 @@ describe('TimelinePage edit of a measurement', () => {
             details: expect.objectContaining({ weight: 9350, height: null, temperature: 36.8 })
         }));
     });
+
+    it('does not save a milk feed edited to 0 ml and says why', async () => {
+        act(() => editButtonFor('120').click());
+        const dialog = document.querySelector('[role="dialog"]') as HTMLElement;
+        const amount = [...dialog.querySelectorAll('.MuiTextField-root')]
+            .find((item) => item.querySelector('label')?.textContent?.startsWith('Lượng'))!.querySelector('input') as HTMLInputElement;
+        act(() => setInput(amount, '0'));
+        await act(async () => dialogButton('Lưu').click());
+
+        expect(firestore.updateActivity).not.toHaveBeenCalled();
+        expect(dialog.textContent).toContain('Nhập số ml (lớn hơn 0).');
+
+        act(() => setInput(amount, '150'));
+        expect(dialog.querySelector('[role="alert"]')).toBeNull();
+        await act(async () => dialogButton('Lưu').click());
+        expect(firestore.updateActivity).toHaveBeenCalledWith('u1', 'milk-1', expect.objectContaining({
+            details: expect.objectContaining({ amount: 150 })
+        }));
+    });
+
+    it('asks once more before saving an unusual amount', async () => {
+        act(() => editButtonFor('120').click());
+        const dialog = document.querySelector('[role="dialog"]') as HTMLElement;
+        const amount = [...dialog.querySelectorAll('.MuiTextField-root')]
+            .find((item) => item.querySelector('label')?.textContent?.startsWith('Lượng'))!.querySelector('input') as HTMLInputElement;
+        act(() => setInput(amount, '480'));
+        await act(async () => dialogButton('Lưu').click());
+        expect(firestore.updateActivity).not.toHaveBeenCalled();
+        expect(dialog.textContent).toContain('Nếu đúng, bấm Lưu lần nữa.');
+
+        await act(async () => dialogButton('Lưu').click());
+        expect(firestore.updateActivity).toHaveBeenCalledWith('u1', 'milk-1', expect.objectContaining({
+            details: expect.objectContaining({ amount: 480 })
+        }));
+    });
 });
